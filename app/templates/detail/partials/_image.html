@@ -1,0 +1,62 @@
+<div class="mb-3">
+  <div class="small fw-semibold mb-1">拉取命令</div>
+  <div class="code-block-wrap">
+    <pre><code>{{ item.pull_command }}</code></pre>
+    <button type="button" class="btn btn-sm btn-outline-light copy-btn" data-copy-target="1" data-copy-text="{{ item.pull_command }}" aria-label="复制拉取命令">复制</button>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <table class="table table-sm table-bordered mb-0 small">
+      <tbody>
+        <tr><th class="table-light" style="width: 120px;">Registry</th><td><code>{{ item.registry }}</code></td></tr>
+        <tr><th class="table-light">Repository</th><td><code>{{ item.repository }}</code></td></tr>
+        <tr><th class="table-light">可用 Tags</th><td><code>{{ item.tags|join(', ') }}</code></td></tr>
+        <tr><th class="table-light">Digest</th><td><code class="text-break">{{ item.digest }}</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="col-md-6">
+    <table class="table table-sm table-bordered mb-0 small">
+      <tbody>
+        <tr><th class="table-light" style="width: 120px;">支持架构</th><td>{{ item.arch|join(', ') }}</td></tr>
+        <tr><th class="table-light">镜像大小</th><td>{{ item.size }}</td></tr>
+        <tr><th class="table-light">基础镜像</th><td><code>{{ item.base_image }}</code></td></tr>
+        <tr>
+          <th class="table-light">安全扫描状态</th>
+          <td>
+            <span class="badge text-bg-{{ 'success' if item.scan_status == 'passed' else ('warning' if item.scan_status == 'warning' else 'danger') }}">
+              {{ item.scan_status }}
+            </span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3 small">
+  <div class="col-md-6">
+    <div class="p-3 bg-light border rounded h-100">
+      <div class="fw-semibold mb-1">适用平台</div>
+      <div class="mb-2">
+        {% for p in item.platforms %}<span class="badge text-bg-light border me-1">{{ p }}</span>{% endfor %}
+      </div>
+      <div class="fw-semibold mb-1">使用说明</div>
+      <p class="mb-0 text-muted">{{ item.usage_notes }}</p>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="p-3 bg-light border rounded h-100">
+      <div class="fw-semibold mb-1">使用限制与注意事项</div>
+      {% if item.limitations %}
+        <ul class="ps-3 mb-0 text-muted">
+          {% for lim in item.limitations %}<li>{{ lim }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <p class="mb-0 text-muted">暂无特殊限制。</p>
+      {% endif %}
+    </div>
+  </div>
+</div>

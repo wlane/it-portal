@@ -1,0 +1,43 @@
+<div class="mb-3">
+  <div class="small fw-semibold mb-1">CLI 登录命令</div>
+  <div class="code-block-wrap">
+    <pre><code>{{ item.cli_login_command }}</code></pre>
+    <button type="button" class="btn btn-sm btn-outline-light copy-btn" data-copy-target="1" data-copy-text="{{ item.cli_login_command }}" aria-label="复制 CLI 登录命令">复制</button>
+  </div>
+</div>
+
+<div class="table-responsive mb-3">
+  <table class="table table-sm table-bordered small mb-0">
+    <tbody>
+      <tr><th class="table-light" style="width: 160px;">平台名称 / 厂商</th><td>{{ item.platform_name }}（{{ item.vendor }}）</td></tr>
+      <tr><th class="table-light">平台版本</th><td><code>{{ item.version }}</code></td></tr>
+      <tr><th class="table-light">可用区域</th><td>{{ item.regions|join(', ') }}</td></tr>
+      <tr><th class="table-light">集群 / 命名空间申请</th><td>{{ item.cluster_request }}</td></tr>
+      <tr><th class="table-light">命名空间与配额</th><td>{{ item.namespace_quota }}</td></tr>
+      <tr><th class="table-light">Ingress 能力</th><td>{{ item.ingress }}</td></tr>
+      <tr><th class="table-light">持久化存储</th><td>{{ item.storage }}</td></tr>
+      <tr><th class="table-light">自动扩缩容</th><td>{{ item.autoscaling }}</td></tr>
+      <tr><th class="table-light">GPU 算力支持</th><td>{{ item.gpu }}</td></tr>
+      <tr><th class="table-light">日志与监控</th><td>{{ item.observability }}</td></tr>
+      <tr><th class="table-light">备份与容灾</th><td>{{ item.backup }}</td></tr>
+      <tr><th class="table-light">成本说明</th><td>{{ item.cost_notes }}</td></tr>
+      <tr>
+        <th class="table-light">限制与注意事项</th>
+        <td>
+          <ul class="ps-3 mb-0">
+            {% for lim in item.limitations %}<li>{{ lim }}</li>{% endfor %}
+          </ul>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+{% if item.applicable_scenarios %}
+  <div class="p-3 bg-light border rounded small">
+    <div class="fw-semibold mb-1">推荐适用场景</div>
+    <ul class="ps-3 mb-0 text-muted">
+      {% for sc in item.applicable_scenarios %}<li>{{ sc }}</li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}500 服务异常 - {{ portal_title }}{% endblock %}
+{% block content %}
+<div class="portal-card p-5 text-center my-4">
+  <h1 class="display-6 fw-bold text-danger">500 · 服务暂时不可用</h1>
+  <p class="text-muted mt-2 mb-4">门户内部处理出现异常，请稍后重试或通过支持入口反馈给运维团队。</p>
+  <a href="{{ url_for('main.index') }}" class="btn btn-primary">返回首页</a>
+</div>
+{% endblock %}

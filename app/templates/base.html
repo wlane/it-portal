@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ portal_title }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
+</head>
+<body>
+  <a class="visually-hidden-focusable" href="#main-content">跳至主内容</a>
+
+  <div class="portal-shell">
+    <!-- 桌面端左侧导航 -->
+    <aside class="portal-sidebar d-none d-lg-flex flex-column" aria-label="主导航">
+      <div class="portal-brand">
+        <a href="{{ url_for('main.index') }}" class="text-decoration-none text-dark d-flex align-items-center justify-content-between">
+          <div>
+            <div class="fw-bold fs-6">{{ portal_title }}</div>
+            <div class="small text-muted">Internal Ops Portal</div>
+          </div>
+          <span class="badge text-bg-light border">内网版</span>
+        </a>
+      </div>
+
+      <nav class="py-3 flex-grow-1" aria-label="侧边栏菜单">
+        <div class="px-3 pb-1 small text-uppercase text-muted fw-semibold">概览</div>
+        <a class="portal-nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" href="{{ url_for('main.index') }}">首页</a>
+        <a class="portal-nav-link {% if request.endpoint == 'main.catalog' %}active{% endif %}" href="{{ url_for('main.catalog') }}">服务目录</a>
+
+        <div class="px-3 pt-3 pb-1 small text-uppercase text-muted fw-semibold">核心服务</div>
+        <a class="portal-nav-link {% if request.blueprint == 'images' %}active{% endif %}" href="{{ url_for('images.list_images') }}">容器镜像</a>
+        <a class="portal-nav-link {% if request.blueprint == 'ansible' %}active{% endif %}" href="{{ url_for('ansible.list_ansible') }}">Ansible 脚本</a>
+        <a class="portal-nav-link {% if request.blueprint == 'platforms' %}active{% endif %}" href="{{ url_for('platforms.list_platforms') }}">Kubernetes 平台</a>
+        <a class="portal-nav-link {% if request.blueprint == 'tools' %}active{% endif %}" href="{{ url_for('tools.list_tools') }}">工具平台</a>
+
+        <div class="px-3 pt-3 pb-1 small text-uppercase text-muted fw-semibold">帮助与动态</div>
+        <a class="portal-nav-link {% if request.endpoint == 'main.support' %}active{% endif %}" href="{{ url_for('main.support') }}">支持与 FAQ</a>
+        <a class="portal-nav-link {% if request.endpoint == 'main.changelog' %}active{% endif %}" href="{{ url_for('main.changelog') }}">更新日志</a>
+      </nav>
+
+      <div class="p-3 border-top small text-muted">
+        <div>当前用户：{{ current_user.display_name }}</div>
+        <div>认证模式：<code>{{ auth_mode }}</code></div>
+      </div>
+    </aside>
+
+    <!-- 移动端抽屉导航 -->
+    <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileNav" aria-labelledby="mobileNavLabel">
+      <div class="offcanvas-header border-bottom">
+        <h5 class="offcanvas-title fw-bold" id="mobileNavLabel">{{ portal_title }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="关闭导航"></button>
+      </div>
+      <div class="offcanvas-body px-0">
+        <nav aria-label="移动端菜单">
+          <a class="portal-nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" href="{{ url_for('main.index') }}">首页</a>
+          <a class="portal-nav-link {% if request.endpoint == 'main.catalog' %}active{% endif %}" href="{{ url_for('main.catalog') }}">服务目录</a>
+          <hr class="my-2 mx-3">
+          <a class="portal-nav-link {% if request.blueprint == 'images' %}active{% endif %}" href="{{ url_for('images.list_images') }}">容器镜像</a>
+          <a class="portal-nav-link {% if request.blueprint == 'ansible' %}active{% endif %}" href="{{ url_for('ansible.list_ansible') }}">Ansible 脚本</a>
+          <a class="portal-nav-link {% if request.blueprint == 'platforms' %}active{% endif %}" href="{{ url_for('platforms.list_platforms') }}">Kubernetes 平台</a>
+          <a class="portal-nav-link {% if request.blueprint == 'tools' %}active{% endif %}" href="{{ url_for('tools.list_tools') }}">工具平台</a>
+          <hr class="my-2 mx-3">
+          <a class="portal-nav-link {% if request.endpoint == 'main.support' %}active{% endif %}" href="{{ url_for('main.support') }}">支持与 FAQ</a>
+          <a class="portal-nav-link {% if request.endpoint == 'main.changelog' %}active{% endif %}" href="{{ url_for('main.changelog') }}">更新日志</a>
+        </nav>
+      </div>
+    </div>
+
+    <!-- 主内容区域 -->
+    <div class="portal-main">
+      <header class="portal-topbar">
+        <div class="d-flex align-items-center gap-2 gap-md-3">
+          <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileNav" aria-controls="mobileNav" aria-label="打开菜单">
+            菜单
+          </button>
+
+          <form class="flex-grow-1 position-relative" action="{{ url_for('main.catalog') }}" method="get" role="search">
+            <label for="global-search-input" class="visually-hidden">全局搜索服务</label>
+            <div class="input-group input-group-sm">
+              <input
+                id="global-search-input"
+                name="q"
+                type="search"
+                class="form-control"
+                value="{{ request.args.get('q', '') }}"
+                placeholder="搜索镜像、Ansible 脚本、K8s 平台或工具（按 / 聚焦）..."
+                autocomplete="off"
+                aria-label="全局搜索"
+              >
+              <button class="btn btn-primary" type="submit">搜索</button>
+            </div>
+            <div id="global-search-dropdown" class="search-dropdown d-none" role="region" aria-label="搜索建议"></div>
+          </form>
+
+          <a href="{{ url_for('main.support') }}" class="btn btn-outline-secondary btn-sm d-none sm-inline-block d-md-inline-block">
+            问题反馈
+          </a>
+        </div>
+      </header>
+
+      <main id="main-content" class="portal-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ 'warning' if category == 'warning' else ('success' if category == 'success' else 'info') }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="关闭"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="border-top bg-white py-3 px-4 small text-muted d-flex flex-wrap justify-content-between gap-2">
+        <span>{{ portal_title }} · 仅限公司内网访问（{{ portal_env }}）</span>
+        <span>内容由 <code>content/*.md</code> 驱动 · <a href="{{ url_for('main.support') }}" class="text-decoration-none">联系运维支持</a></span>
+      </footer>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/portal.js') }}"></script>
+</body>
+</html>

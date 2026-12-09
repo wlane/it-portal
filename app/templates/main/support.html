@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}支持与 FAQ - {{ portal_title }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="h4 fw-bold mb-1">支持与常见问题（FAQ）</h1>
+  <p class="text-muted small mb-0">查看高频问题解答、运维值班联系方式，或提交内容纠错/服务新增反馈。</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="portal-card p-3">
+      <h2 class="h6 fw-bold mb-3">常见问题</h2>
+      {% if faqs %}
+        <div class="accordion" id="faqAccordion">
+          {% for faq in faqs %}
+            <div class="accordion-item">
+              <h3 class="accordion-header" id="faq-h-{{ loop.index }}">
+                <button class="accordion-button {% if not loop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#faq-c-{{ loop.index }}" aria-expanded="{{ 'true' if loop.first else 'false' }}" aria-controls="faq-c-{{ loop.index }}">
+                  <span class="badge text-bg-light border me-2">{{ faq.category }}</span>
+                  {{ faq.question }}
+                </button>
+              </h3>
+              <div id="faq-c-{{ loop.index }}" class="accordion-collapse collapse {% if loop.first %}show{% endif %}" aria-labelledby="faq-h-{{ loop.index }}" data-bs-parent="#faqAccordion">
+                <div class="accordion-body small text-muted">{{ faq.answer }}</div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">暂无 FAQ。</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="portal-card p-3 mb-3">
+      <h2 class="h6 fw-bold mb-2">运维值班与工单入口</h2>
+      <ul class="list-unstyled small mb-0">
+        <li class="mb-2"><strong>内部工单系统：</strong><span class="todo-pill">TODO: 补充工单系统 URL</span></li>
+        <li class="mb-2"><strong>即时通讯值班群：</strong><span class="todo-pill">TODO: 补充企业微信/飞书/Teams 值班群</span></li>
+        <li class="mb-0"><strong>紧急故障响应：</strong><span class="todo-pill">TODO: 补充 On-Call 电话与值班表</span></li>
+      </ul>
+    </div>
+
+    <div class="portal-card p-3">
+      <h2 class="h6 fw-bold mb-3">提交门户反馈</h2>
+      <form method="post" action="{{ url_for('main.support') }}">
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          <label for="{{ form.category.id }}" class="form-label small fw-semibold">{{ form.category.label.text }}</label>
+          {{ form.category(class="form-select form-select-sm") }}
+        </div>
+        <div class="mb-3">
+          <label for="{{ form.title.id }}" class="form-label small fw-semibold">{{ form.title.label.text }}</label>
+          {{ form.title(class="form-control form-control-sm", placeholder="简述问题或需要新增的条目") }}
+          {% for err in form.title.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="mb-3">
+          <label for="{{ form.detail.id }}" class="form-label small fw-semibold">{{ form.detail.label.text }}</label>
+          {{ form.detail(class="form-control form-control-sm", rows="4", placeholder="请提供背景、适用平台或期望说明...") }}
+          {% for err in form.detail.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">提交反馈</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

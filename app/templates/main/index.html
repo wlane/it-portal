@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}首页 - {{ portal_title }}{% endblock %}
+
+{% block content %}
+<div class="portal-card p-4 mb-4">
+  <div class="row align-items-center g-3">
+    <div class="col-lg-8">
+      <h1 class="h3 fw-bold mb-2">面向研发的运维服务自助门户</h1>
+      <p class="text-muted mb-3">
+        30 秒内找到你需要的基础容器镜像、标准化 Ansible 脚本、Kubernetes 集群平台与研发效能工具。
+      </p>
+      <form action="{{ url_for('main.catalog') }}" method="get" class="row g-2" role="search">
+        <div class="col-sm-9">
+          <label for="hero-search" class="visually-hidden">搜索服务目录</label>
+          <input id="hero-search" name="q" type="search" class="form-control" placeholder="输入关键词，例如：python、nginx、openshift、vault、harbor...">
+        </div>
+        <div class="col-sm-3 d-grid">
+          <button type="submit" class="btn btn-primary">立即查找</button>
+        </div>
+      </form>
+    </div>
+    <div class="col-lg-4">
+      <div class="p-3 bg-light border rounded">
+        <div class="fw-semibold mb-1">需要协助或申请新服务？</div>
+        <div class="small text-muted mb-2">遇到环境问题、文档缺失或权限申请，可前往支持中心查看 FAQ 或提交反馈。</div>
+        <a href="{{ url_for('main.support') }}" class="btn btn-sm btn-outline-primary">进入支持与 FAQ</a>
+        <a href="{{ url_for('main.changelog') }}" class="btn btn-sm btn-link text-decoration-none">查看更新日志</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 四个快捷入口 -->
+<div class="row g-3 mb-4">
+  <div class="col-md-6 col-xl-3">
+    <a href="{{ url_for('images.list_images') }}" class="text-decoration-none text-dark">
+      <div class="portal-card portal-card-hover p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">容器镜像</span>
+          <span class="badge text-bg-primary">{{ counts.images }} 个</span>
+        </div>
+        <p class="small text-muted mb-0">公司统一基线镜像、安全扫描状态、多架构支持与拉取命令。</p>
+      </div>
+    </a>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <a href="{{ url_for('ansible.list_ansible') }}" class="text-decoration-none text-dark">
+      <div class="portal-card portal-card-hover p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">Ansible 脚本</span>
+          <span class="badge text-bg-primary">{{ counts.ansible }} 个</span>
+        </div>
+        <p class="small text-muted mb-0">标准化运维 Playbook 说明、参数表、风险分级与示例命令。</p>
+      </div>
+    </a>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <a href="{{ url_for('platforms.list_platforms') }}" class="text-decoration-none text-dark">
+      <div class="portal-card portal-card-hover p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">Kubernetes 平台</span>
+          <span class="badge text-bg-primary">{{ counts.platforms }} 个</span>
+        </div>
+        <p class="small text-muted mb-0">OpenShift、SKS、AKS 横向对比、配额说明与 CLI 登录指引。</p>
+      </div>
+    </a>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <a href="{{ url_for('tools.list_tools') }}" class="text-decoration-none text-dark">
+      <div class="portal-card portal-card-hover p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">工具平台</span>
+          <span class="badge text-bg-primary">{{ counts.tools }} 个</span>
+        </div>
+        <p class="small text-muted mb-0">CI/CD、镜像仓库、日志监控、密钥管理与工单系统入口。</p>
+      </div>
+    </a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- 平台公告 -->
+  <div class="col-lg-5">
+    <div class="portal-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">平台公告</h2>
+        <a href="{{ url_for('main.changelog') }}" class="small text-decoration-none">全部动态</a>
+      </div>
+      {% if announcements %}
+        <div class="list-group list-group-flush">
+          {% for ann in announcements %}
+            <div class="list-group-item px-0">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-semibold">{{ ann.title }}</span>
+                <span class="badge text-bg-{{ 'warning' if ann.level == 'warning' else ('danger' if ann.level == 'important' else 'secondary') }}">{{ ann.date }}</span>
+              </div>
+              <p class="small text-muted mb-0">{{ ann.content }}</p>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">暂无公告。</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 最近更新 -->
+  <div class="col-lg-7">
+    <div class="portal-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">最近更新条目</h2>
+        <a href="{{ url_for('main.catalog') }}" class="small text-decoration-none">查看目录</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>名称</th>
+              <th>分类</th>
+              <th>负责人</th>
+              <th>更新时间</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in recent_items %}
+              <tr>
+                <td>
+                  {% set ep = item.content_type ~ '.detail' %}
+                  <a href="{{ url_for(ep, item_id=item.id) }}" class="fw-semibold text-decoration-none">{{ item.title }}</a>
+                  <div class="small text-muted text-truncate" style="max-width: 280px;">{{ item.summary }}</div>
+                </td>
+                <td><span class="badge text-bg-light border">{{ item.content_type }}</span></td>
+                <td class="small">{{ item.owner }}</td>
+                <td class="small text-muted">{{ item.updated_at }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-3">暂无内容</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+<div class="row g-3 mb-3 small">
+  <div class="col-md-6">
+    <table class="table table-sm table-bordered mb-0">
+      <tbody>
+        <tr><th class="table-light" style="width: 120px;">工具分类</th><td>{{ category_labels.get(item.category, item.category) }}</td></tr>
+        <tr><th class="table-light">核心用途</th><td>{{ item.purpose }}</td></tr>
+        <tr>
+          <th class="table-light">访问入口</th>
+          <td>
+            {% if item.entry_url.startswith('http') %}
+              <a href="{{ item.entry_url }}" target="_blank" rel="noopener noreferrer">{{ item.entry_url }}</a>
+            {% else %}
+              <span class="todo-pill">{{ item.entry_url }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        <tr>
+          <th class="table-light">文档链接</th>
+          <td>
+            {% if item.docs_url.startswith('http') %}
+              <a href="{{ item.docs_url }}" target="_blank" rel="noopener noreferrer">{{ item.docs_url }}</a>
+            {% else %}
+              <span class="todo-pill">{{ item.docs_url }}</span>
+            {% endif %}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="col-md-6">
+    <table class="table table-sm table-bordered mb-0">
+      <tbody>
+        <tr><th class="table-light" style="width: 120px;">权限申请方式</th><td>{{ item.access_request }}</td></tr>
+        <tr>
+          <th class="table-light">适用场景</th>
+          <td>
+            <ul class="ps-3 mb-0">
+              {% for uc in item.use_cases %}<li>{{ uc }}</li>{% endfor %}
+            </ul>
+          </td>
+        </tr>
+        <tr>
+          <th class="table-light">使用限制</th>
+          <td>
+            {% if item.limitations %}
+              <ul class="ps-3 mb-0">{% for lim in item.limitations %}<li>{{ lim }}</li>{% endfor %}</ul>
+            {% else %}暂无特殊限制{% endif %}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

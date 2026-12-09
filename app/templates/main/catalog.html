@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}服务目录 - {{ portal_title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 fw-bold mb-1">服务目录</h1>
+    <p class="text-muted small mb-0">按分类浏览全部运维服务，或通过关键词检索。</p>
+  </div>
+</div>
+
+<form method="get" action="{{ url_for('main.catalog') }}" class="portal-card p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-6">
+      <label for="catalog-q" class="form-label small fw-semibold">关键词</label>
+      <input id="catalog-q" type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="名称、标签、用途、平台...">
+    </div>
+    <div class="col-md-4">
+      <label for="catalog-type" class="form-label small fw-semibold">服务分类</label>
+      <select id="catalog-type" name="type" class="form-select form-select-sm">
+        <option value="">全部分类</option>
+        <option value="images" {% if selected_type == 'images' %}selected{% endif %}>容器镜像</option>
+        <option value="ansible" {% if selected_type == 'ansible' %}selected{% endif %}>Ansible 脚本</option>
+        <option value="platforms" {% if selected_type == 'platforms' %}selected{% endif %}>Kubernetes 平台</option>
+        <option value="tools" {% if selected_type == 'tools' %}selected{% endif %}>工具平台</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1">筛选</button>
+      <a href="{{ url_for('main.catalog') }}" class="btn btn-outline-secondary btn-sm">重置</a>
+    </div>
+  </div>
+</form>
+
+{% if results is not none %}
+  <div class="portal-card p-3 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h6 fw-bold mb-0">搜索结果（{{ results|length }} 条）</h2>
+      {% if q %}<span class="small text-muted">关键词：<code>{{ q }}</code></span>{% endif %}
+    </div>
+    {% if results %}
+      <div class="list-group list-group-flush">
+        {% for item in results %}
+          {% set ep = item.content_type ~ '.detail' %}
+          <a href="{{ url_for(ep, item_id=item.id) }}" class="list-group-item list-group-item-action px-2">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="fw-semibold">{{ item.title }}</span>
+              <div class="d-flex gap-2">
+                <span class="badge text-bg-light border">{{ item.content_type }}</span>
+                <span class="badge text-bg-{{ 'success' if item.status == 'active' else 'secondary' }}">{{ item.status }}</span>
+              </div>
+            </div>
+            <div class="small text-muted mt-1">{{ item.summary }}</div>
+            <div class="small text-muted mt-1">负责人：{{ item.owner }} · 更新时间：{{ item.updated_at }}</div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="text-center py-4 text-muted">
+        未找到匹配的服务条目，请尝试更换关键词或清除筛选条件。
+      </div>
+    {% endif %}
+  </div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="portal-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">容器镜像（{{ images|length }}）</h2>
+        <a href="{{ url_for('images.list_images') }}" class="small text-decoration-none">全部镜像 →</a>
+      </div>
+      <ul class="list-unstyled mb-0 small">
+        {% for item in images %}
+          <li class="py-1 border-bottom d-flex justify-content-between">
+            <a href="{{ url_for('images.detail', item_id=item.id) }}" class="text-decoration-none">{{ item.title }}</a>
+            <span class="text-muted">{{ item.tags[0] }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="portal-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">Ansible 脚本（{{ ansible_list|length }}）</h2>
+        <a href="{{ url_for('ansible.list_ansible') }}" class="small text-decoration-none">全部脚本 →</a>
+      </div>
+      <ul class="list-unstyled mb-0 small">
+        {% for item in ansible_list %}
+          <li class="py-1 border-bottom d-flex justify-content-between">
+            <a href="{{ url_for('ansible.detail', item_id=item.id) }}" class="text-decoration-none">{{ item.title }}</a>
+            <span class="badge badge-risk-{{ item.risk_level }}">{{ item.risk_level }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="portal-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">Kubernetes 平台（{{ platforms|length }}）</h2>
+        <a href="{{ url_for('platforms.list_platforms') }}" class="small text-decoration-none">平台对比 →</a>
+      </div>
+      <ul class="list-unstyled mb-0 small">
+        {% for item in platforms %}
+          <li class="py-1 border-bottom d-flex justify-content-between">
+            <a href="{{ url_for('platforms.detail', item_id=item.id) }}" class="text-decoration-none">{{ item.platform_name }}</a>
+            <span class="text-muted">{{ item.version }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="portal-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">工具平台（{{ tools|length }}）</h2>
+        <a href="{{ url_for('tools.list_tools') }}" class="small text-decoration-none">全部工具 →</a>
+      </div>
+      <ul class="list-unstyled mb-0 small">
+        {% for item in tools %}
+          <li class="py-1 border-bottom d-flex justify-content-between">
+            <a href="{{ url_for('tools.detail', item_id=item.id) }}" class="text-decoration-none">{{ item.title }}</a>
+            <span class="text-muted">{{ item.category }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

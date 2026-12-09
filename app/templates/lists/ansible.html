@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Ansible 脚本列表 - {{ portal_title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Ansible 脚本说明</h1>
+    <p class="text-muted small mb-0">共 {{ total_count }} 个标准化 Playbook，当前显示 {{ items|length }} 个。执行前请务必核对风险等级与前置条件。</p>
+  </div>
+</div>
+
+<form method="get" action="{{ url_for('ansible.list_ansible') }}" class="portal-card p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label for="ans-q" class="form-label small fw-semibold">关键词</label>
+      <input id="ans-q" type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="脚本名称、playbook、用途...">
+    </div>
+    <div class="col-md-3">
+      <label for="ans-risk" class="form-label small fw-semibold">风险等级</label>
+      <select id="ans-risk" name="risk_level" class="form-select form-select-sm">
+        <option value="">全部等级</option>
+        <option value="readonly" {% if selected_risk == 'readonly' %}selected{% endif %}>readonly（只读巡检）</option>
+        <option value="change" {% if selected_risk == 'change' %}selected{% endif %}>change（常规变更）</option>
+        <option value="destructive" {% if selected_risk == 'destructive' %}selected{% endif %}>destructive（高危破坏性）</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label for="ans-env" class="form-label small fw-semibold">目标环境</label>
+      <select id="ans-env" name="target_env" class="form-select form-select-sm">
+        <option value="">全部环境</option>
+        {% for e in env_opts %}
+          <option value="{{ e }}" {% if selected_env|lower == e|lower %}selected{% endif %}>{{ e }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label for="ans-status" class="form-label small fw-semibold">状态</label>
+      <select id="ans-status" name="status" class="form-select form-select-sm">
+        <option value="">全部状态</option>
+        {% for s in ['active', 'beta', 'deprecated', 'planned'] %}
+          <option value="{{ s }}" {% if selected_status == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-1 d-grid">
+      <button type="submit" class="btn btn-primary btn-sm">筛选</button>
+    </div>
+  </div>
+  {% if q or selected_risk or selected_env or selected_status %}
+    <div class="mt-2">
+      <a href="{{ url_for('ansible.list_ansible') }}" class="small text-decoration-none">清除所有筛选</a>
+    </div>
+  {% endif %}
+</form>
+
+{% if items %}
+  <div class="row g-3">
+    {% for s in items %}
+      <div class="col-lg-6">
+        <div class="portal-card portal-card-hover p-3 h-100 d-flex flex-column {% if s.risk_level == 'destructive' %}border-danger{% endif %}">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <a href="{{ url_for('ansible.detail', item_id=s.id) }}" class="fw-bold fs-6 text-decoration-none">{{ s.title }}</a>
+              <div class="small text-muted"><code>{{ s.playbook }}</code></div>
+            </div>
+            <div class="d-flex gap-1">
+              <span class="badge badge-risk-{{ s.risk_level }}">
+                {% if s.risk_level == 'destructive' %}高危 destructive{% elif s.risk_level == 'change' %}变更 change{% else %}只读 readonly{% endif %}
+              </span>
+            </div>
+          </div>
+
+          {% if s.risk_level == 'destructive' %}
+            <div class="alert alert-danger py-1 px-2 small mb-2" role="alert">
+              <strong>高危警告：</strong>该脚本可能删除数据或中断服务，生产环境执行前需经变更审批！
+            </div>
+          {% endif %}
+
+          <p class="small text-muted mb-2 flex-grow-1">{{ s.purpose }}</p>
+
+          <div class="small mb-2">
+            <span class="text-muted">目标环境：</span>
+            {% for env in s.target_env %}<span class="badge text-bg-light border me-1">{{ env }}</span>{% endfor %}
+            <span class="text-muted ms-2">幂等：</span>{{ '是' if s.idempotent else '否' }}
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top small text-muted">
+            <span>负责人：{{ s.owner }}</span>
+            <span>更新：{{ s.updated_at }}</span>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="portal-card p-5 text-center text-muted">
+    <div class="fw-semibold mb-1">未找到匹配的 Ansible 脚本</div>
+    <p class="small mb-3">请尝试更换风险等级或目标环境筛选条件。</p>
+    <a href="{{ url_for('ansible.list_ansible') }}" class="btn btn-outline-primary btn-sm">查看全部脚本</a>
+  </div>
+{% endif %}
+{% endblock %}

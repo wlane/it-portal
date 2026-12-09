@@ -1,0 +1,60 @@
+categories:
+  - key: images
+    name: 容器镜像
+    description: 公司统一基线镜像、安全扫描状态、多架构支持与拉取命令
+    route: /images
+    icon: box
+  - key: ansible
+    name: Ansible 脚本
+    description: 标准化运维 Playbook 说明、参数表、风险分级与示例命令
+    route: /ansible
+    icon: terminal
+  - key: platforms
+    name: Kubernetes 平台
+    description: OpenShift、SKS、AKS 横向对比、配额说明与 CLI 登录指引
+    route: /platforms
+    icon: layers
+  - key: tools
+    name: 工具平台
+    description: CI/CD、镜像仓库、日志监控、密钥管理与工单系统入口
+    route: /tools
+    icon: wrench
+
+announcements:
+  - date: "2026-12-08"
+    level: important
+    title: "运维服务门户 MVP 上线试运行"
+    content: "门户当前采用 AUTH_MODE=none 仅限内网访问，欢迎研发团队试用并在「支持与 FAQ」页面反馈缺失条目。"
+  - date: "2026-12-05"
+    level: warning
+    title: "基线镜像安全扫描策略提醒"
+    content: "请优先选用状态为 passed 的基线镜像；高危漏洞镜像将在 14 天后标记为 deprecated。"
+
+changelog:
+  - date: "2026-12-09"
+    version: "v0.1.0"
+    title: "运维服务门户初版发布"
+    changes:
+      - "上线容器镜像、Ansible 脚本、Kubernetes 平台对比与工具平台四大核心模块。"
+      - "实现基于 content/*/*.md Front Matter 的自动扫描与 Pydantic 校验（flask content validate）。"
+      - "预留可插拔 AuthProvider 认证接口，支持未来无痛切换 OIDC/SSO。"
+  - date: "2026-12-01"
+    version: "v0.0.1"
+    title: "内容模型与模板规范确定"
+    changes:
+      - "确立一文件一内容的 Markdown + YAML Front Matter 维护规范。"
+      - "提供 content/_templates/ 模板，新增条目无需改动任何代码。"
+
+faqs:
+  - category: 容器镜像
+    question: "如何申请新增公司级基础镜像？"
+    answer: "请在「支持与 FAQ」页面提交反馈或通过内部工单系统（TODO: 补充工单链接）发起基线镜像申请，说明基础版本、目标平台与维护团队。"
+  - category: Kubernetes
+    question: "OpenShift、SKS 和 AKS 应该如何选型？"
+    answer: "请前往「Kubernetes 平台」页面的横向对比表，根据合规要求、GPU 需求、成本及现有团队技术栈进行选择；不确定时可联系平台工程团队评估。"
+  - category: Ansible
+    question: "为什么某些 Ansible 脚本标注了 destructive 警告？"
+    answer: "destructive 级别表示该脚本可能清理数据、重启核心服务或修改集群状态。生产环境执行前必须完成备份并走变更审批流程。"
+  - category: 权限与认证
+    question: "为什么当前不需要登录？后续如何接入统一认证？"
+    answer: "当前门户部署在公司内网并通过网络边界隔离（AUTH_MODE=none）。门户已预留 OIDC/SSO 接口，后续接入统一认证时无需改动业务页面。"

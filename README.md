@@ -1,0 +1,107 @@
+# 运维服务门户（Internal Ops Portal）
+
+面向公司内部研发人员的运维服务自助门户，采用 **Python 3.14 + Flask 3.x + Jinja2 + Bootstrap 5（本地静态资源）** 构建，部署于公司内网。
+
+---
+
+## 1. 核心特性
+
+- **一文件一内容**：所有服务条目由 `content/*/*.md`（YAML Front Matter + Markdown 正文）驱动，新增条目无需修改任何路由或页面代码。
+- **启动/CI 强校验**：基于 Pydantic v2 校验必填字段、枚举值、日期和 ID 唯一性，提供 `flask content validate` 命令。
+- **可插拔仓库与认证**：预留 `ContentRepository` 与 `AuthProvider` 接口；当前 `AUTH_MODE=none` 仅限内网访问，未来可无痛切换 `OIDC/SSO`。
+- **无外部依赖**：Bootstrap 5 静态资源内置于 `app/static/vendor/bootstrap/`，不依赖任何外部 CDN、字体或统计脚本。
+
+---
+
+## 2. 本地运行与测试
+
+### 环境准备
+
+```bash
+python -m venv .venv
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# Linux / macOS:
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+### 内容校验与启动
+
+```bash
+# 设置 Flask 入口
+export FLASK_APP=wsgi:app   # PowerShell: $env:FLASK_APP = "wsgi:app"
+
+# 1. 校验所有内容文件（CI 必跑）
+flask content validate
+
+# 2. 运行 pytest 单元测试
+pytest -v
+
+# 3. 本地开发调试启动
+flask run --host=127.0.0.1 --port=5000
+```
+
+> 生产环境请勿使用 `flask run`，请使用下方的 Gunicorn + Nginx + Docker 部署。
+
+---
+
+## 3. 新增内容流程（无需改动代码）
+
+1. 从 `content/_templates/` 复制对应模板：
+   - 容器镜像：`content/_templates/image.md` → `content/images/<id>.md`
+   - Ansible 脚本：`content/_templates/ansible.md` → `content/ansible/<id>.md`
+   - Kubernetes 平台：`content/_templates/platform.md` → `content/platforms/<id>.md`
+   - 工具平台：`content/_templates/tool.md` → `content/tools/<id>.md`
+2. 修改 YAML Front Matter 中的 `id`（全局唯一 slug）及各字段，补充正文 Markdown 说明。
+3. 执行 `flask content validate` 确认校验通过。
+4. 重启服务（或重新构建容器镜像）后，列表页、详情页与全局搜索自动生效。
+
+---
+
+## 4. Docker 与 Nginx 部署
+
+### 单容器构建验证
+
+```bash
+docker build -t it-portal:latest .
+docker run --rm -p 8000:8000 -e SECRET_KEY="replace-me" it-portal:latest
+```
+
+### Gunicorn + Nginx 编排
+
+```bash
+cp .env.example .env
+# 编辑 .env 中的 SECRET_KEY 等配置
+docker compose up -d --build
+```
+
+访问地址：`http://<内网服务器地址>:8080`  
+健康检查：`/healthz`（存活）与 `/readyz`（内容仓库就绪）。
+
+---
+
+## 5. 未来接入 OIDC / SSO
+
+业务路由仅依赖 `g.user` / `current_user` 与 `@login_required`，不耦合具体认证实现。切换步骤：
+1. 在 `app/auth/providers.py` 中完善 `OIDCAuthProvider.login_url` 与 `handle_callback`（接入 Authlib 或公司统一 IdP）。
+2. 通过环境变量或 Kubernetes Secret 注入：
+   - `AUTH_MODE=oidc`
+   - `OIDC_ISSUER`
+   - `OIDC_CLIENT_ID`
+   - `OIDC_CLIENT_SECRET`
+   - `OIDC_REDIRECT_URI`
+3. 启用 `visibility` 与 `allowed_groups` 字段过滤逻辑。
+
+---
+
+## 6. TODO 清单（待补充真实内网信息）
+
+- [ ] **SKS 平台信息**（`content/platforms/sks.md`）：补充 SKS 实际全称、厂商/自研团队、Kubernetes 版本、区域、配额、Ingress、存储、CLI 登录命令。
+- [ ] **OpenShift / AKS 细节**（`content/platforms/openshift.md`, `aks.md`）：补充真实版本、机房/Region、集群 API 域名与工单申请链接。
+- [ ] **容器镜像仓库**（`content/images/*.md`）：将 `TODO: 内部 Harbor Registry 域名`、`digest`、`pull_command` 替换为真实 Harbor 域名与镜像摘要。
+- [ ] **Ansible 仓库地址**（`content/ansible/*.md`）：补充内部 GitLab Ansible 仓库 URL。
+- [ ] **工具平台入口与文档**（`content/tools/*.md`）：补充 Harbor、GitLab、Grafana/Loki、Vault 的真实内网 URL、文档链接及权限工单入口。
+- [ ] **支持与值班信息**（`app/templates/main/support.html` & `content/categories.yaml`）：补充内部工单系统 URL、IM 值班群与 On-Call 联系方式。
+- [ ] **生产密钥**：部署时通过环境变量/Secret 注入强随机 `SECRET_KEY`，勿使用默认值。
