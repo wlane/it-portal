@@ -49,6 +49,8 @@ flask run --host=127.0.0.1 --port=5000
 
 ## 3. 新增内容流程（无需改动代码）
 
+### 方式一：直接新增 Markdown 文件
+
 1. 从 `content/_templates/` 复制对应模板：
    - 容器镜像：`content/_templates/image.md` → `content/images/<id>.md`
    - Ansible 脚本：`content/_templates/ansible.md` → `content/ansible/<id>.md`
@@ -57,6 +59,13 @@ flask run --host=127.0.0.1 --port=5000
 2. 修改 YAML Front Matter 中的 `id`（全局唯一 slug）及各字段，补充正文 Markdown 说明。
 3. 执行 `flask content validate` 确认校验通过。
 4. 重启服务（或重新构建容器镜像）后，列表页、详情页与全局搜索自动生效。
+
+### 方式二：通过 Excel 批量导入生成 `.md`（无数据库、无状态）
+
+1. 访问门户页面 `/import`（左侧导航「Excel 批量导入」），点击下载标准 Excel 模板（`ops-portal-content-template.xlsx`）。
+2. 在 `images` / `ansible` / `platforms` / `tools` 对应 Sheet 中批量填写条目。
+3. 上传 `.xlsx` 文件，服务端在内存中完成 Pydantic 校验；通过后自动下载 `content-bundle.zip`（包含标准的 `content/<type>/<id>.md`）。
+4. 将解压后的 `.md` 文件提交到 Git 仓库，执行 `flask content validate` 后发布。
 
 ---
 

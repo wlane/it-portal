@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Excel 批量生成内容 - {{ portal_title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Excel 批量导入与转换（方案 B · 无数据库）</h1>
+    <p class="text-muted small mb-0">上传填写好的 Excel，后端完成 Pydantic 校验后直接生成标准 <code>content/*/*.md</code> 压缩包供下载提交至 Git。</p>
+  </div>
+  <a href="{{ url_for('main.download_excel_template') }}" class="btn btn-outline-primary btn-sm">
+    下载标准 Excel 模板 (.xlsx)
+  </a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="portal-card p-4">
+      <h2 class="h6 fw-bold mb-3">上传 Excel 并校验生成</h2>
+
+      {% if import_errors %}
+        <div class="alert alert-danger" role="alert">
+          <div class="fw-bold mb-2">校验未通过（共 {{ import_errors|length }} 处错误），未生成压缩包：</div>
+          <ul class="small mb-0 ps-3">
+            {% for err in import_errors %}
+              <li>
+                <strong>[{{ err.sheet }}]</strong>
+                {% if err.row > 0 %}第 {{ err.row }} 行 · {% endif %}
+                字段 <code>{{ err.field }}</code>：{{ err.message }}
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('main.import_excel') }}" enctype="multipart/form-data">
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          <label for="{{ form.file.id }}" class="form-label small fw-semibold">{{ form.file.label.text }}</label>
+          {{ form.file(class="form-control form-control-sm", accept=".xlsx") }}
+          {% for err in form.file.errors %}
+            <div class="text-danger small mt-1">{{ err }}</div>
+          {% endfor %}
+          <div class="form-text small">仅支持 <code>.xlsx</code> 格式，单文件上限 2 MB。</div>
+        </div>
+
+        <div class="form-check mb-3">
+          {{ form.allow_overwrite(class="form-check-input") }}
+          <label class="form-check-label small" for="{{ form.allow_overwrite.id }}">
+            {{ form.allow_overwrite.label.text }}（默认禁止，防止误覆盖已有线上条目）
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-sm">校验并下载 .md 压缩包</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="portal-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">使用流程（GitOps 无状态模式）</h2>
+      <ol class="small text-muted ps-3 mb-3">
+        <li class="mb-2">点击右上角<strong>下载标准 Excel 模板</strong>，在 <code>images</code> / <code>ansible</code> / <code>platforms</code> / <code>tools</code> 对应 Sheet 中填写数据。</li>
+        <li class="mb-2">上传文件后，服务端会在内存中逐行运行 Pydantic 校验（必填项、枚举值、日期、ID 唯一性）。</li>
+        <li class="mb-2">校验全部通过后，浏览器会自动下载 <code>content-bundle.zip</code>，容器本地不保留任何状态或临时文件。</li>
+        <li class="mb-0">解压并将 <code>content/</code> 下的 <code>.md</code> 文件提交到 Git 仓库，执行 <code>flask content validate</code> 并发布。</li>
+      </ol>
+      <div class="p-2 bg-light border rounded small text-muted">
+        <strong>提示：</strong>第 2 行为模板提示行，导入时会自动跳过；第 3 行为示例数据，修改或删除即可。
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

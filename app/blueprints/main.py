@@ -1,10 +1,13 @@
-from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
+import io
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
 from flask_wtf import FlaskForm
-from wtforms import SelectField, StringField, TextAreaField
+from flask_wtf.file import FileAllowed, FileField, FileRequired
+from wtforms import BooleanField, SelectField, StringField, TextAreaField
 from wtforms.validators import DataRequired, Length
 
 from app.auth import login_required
 from app.content_engine import FileContentRepository
+from app.content_engine.excel_import import convert_excel_to_zip, generate_excel_template
 
 main_bp = Blueprint("main", __name__)
 
@@ -21,6 +24,17 @@ class FeedbackForm(FlaskForm):
     )
     title = StringField("标题", validators=[DataRequired(message="请填写标题"), Length(max=120)])
     detail = TextAreaField("详细说明", validators=[DataRequired(message="请填写详细说明"), Length(max=2000)])
+
+
+class ExcelImportForm(FlaskForm):
+    file = FileField(
+        "选择 Excel 文件 (.xlsx)",
+        validators=[
+            FileRequired(message="请先选择要上传的 .xlsx 文件"),
+            FileAllowed(["xlsx"], message="仅支持 .xlsx 格式的 Excel 文件"),
+        ],
+    )
+    allow_overwrite = BooleanField("允许覆盖已有 ID 的条目")
 
 
 def _repo() -> FileContentRepository:
@@ -87,6 +101,53 @@ def support():
 def changelog():
     cfg = _repo().get_categories_config()
     return render_template("main/changelog.html", changelog=cfg.changelog)
+
+
+@main_bp.route("/import", methods=["GET", "POST"])
+@login_required
+def import_excel():
+    repo = _repo()
+    form = ExcelImportForm()
+    import_errors = []
+
+    if form.validate_on_submit():
+        existing_ids = {
+            item.id
+            for ctype in ("images", "ansible", "platforms", "tools")
+            for item in repo.list_items(ctype)
+        }
+        uploaded = form.file.data
+        result, zip_bytes = convert_excel_to_zip(
+            file_stream=uploaded.stream,
+            existing_ids=existing_ids,
+            allow_overwrite=bool(form.allow_overwrite.data),
+        )
+        if result.ok and zip_bytes is not None:
+            return send_file(
+                io.BytesIO(zip_bytes),
+                mimetype="application/zip",
+                as_attachment=True,
+                download_name="content-bundle.zip",
+            )
+        import_errors = result.errors
+
+    return render_template(
+        "main/import.html",
+        form=form,
+        import_errors=import_errors,
+    )
+
+
+@main_bp.route("/import/template")
+@login_required
+def download_excel_template():
+    xlsx_bytes = generate_excel_template()
+    return send_file(
+        io.BytesIO(xlsx_bytes),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        as_attachment=True,
+        download_name="ops-portal-content-template.xlsx",
+    )
 
 
 @main_bp.route("/healthz")

@@ -17,6 +17,7 @@ class Config:
 
     # 安全与 Cookie 配置
     WTF_CSRF_ENABLED = True
+    MAX_CONTENT_LENGTH = 2 * 1024 * 1024  # 限制上传文件最大 2MB
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
