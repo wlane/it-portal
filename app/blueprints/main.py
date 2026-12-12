@@ -5,7 +5,7 @@ from flask_wtf.file import FileAllowed, FileField, FileRequired
 from wtforms import BooleanField, SelectField, StringField, TextAreaField
 from wtforms.validators import DataRequired, Length
 
-from app.auth import login_required
+from app.auth import admin_required, login_required
 from app.content_engine import FileContentRepository
 from app.content_engine.excel_import import convert_excel_to_zip, generate_excel_template
 
@@ -104,7 +104,7 @@ def changelog():
 
 
 @main_bp.route("/import", methods=["GET", "POST"])
-@login_required
+@admin_required
 def import_excel():
     repo = _repo()
     form = ExcelImportForm()
@@ -139,7 +139,7 @@ def import_excel():
 
 
 @main_bp.route("/import/template")
-@login_required
+@admin_required
 def download_excel_template():
     xlsx_bytes = generate_excel_template()
     return send_file(

@@ -10,6 +10,9 @@ class Config:
 
     # 认证模式: none | local | ldap | oidc
     AUTH_MODE = os.environ.get("AUTH_MODE", "none").lower()
+    NONE_AUTH_ROLE = os.environ.get("NONE_AUTH_ROLE", "admin").lower()
+    ADMIN_USERS = [u.strip() for u in os.environ.get("ADMIN_USERS", "").split(",") if u.strip()]
+    ADMIN_GROUPS = [g.strip() for g in os.environ.get("ADMIN_GROUPS", "").split(",") if g.strip()]
     OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "")
     OIDC_CLIENT_ID = os.environ.get("OIDC_CLIENT_ID", "")
     OIDC_CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET", "")

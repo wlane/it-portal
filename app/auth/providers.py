@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any, Callable
 
-from flask import Flask, current_app, g, redirect, request, session, url_for
+from flask import Flask, abort, current_app, g, redirect, request, session, url_for
 from ldap3 import ALL, Connection, Server
 from ldap3.core.exceptions import LDAPException
 from ldap3.utils.conv import escape_filter_chars
@@ -19,8 +19,30 @@ class UserContext:
     display_name: str
     email: str = ""
     groups: list[str] = field(default_factory=list)
+    role: str = "user"  # admin | user
     authenticated: bool = False
     auth_mode: str = "none"
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == "admin"
+
+
+def resolve_role(
+    username: str,
+    groups: list[str],
+    explicit_role: str | None = None,
+    admin_users: list[str] | None = None,
+    admin_groups: list[str] | None = None,
+) -> str:
+    """根据显式角色、管理员用户名单与管理员组名单计算最终角色（admin 或 user）。"""
+    if explicit_role and explicit_role.strip().lower() == "admin":
+        return "admin"
+    if admin_users and username in admin_users:
+        return "admin"
+    if admin_groups and any(g_name in admin_groups for g_name in groups):
+        return "admin"
+    return "user"
 
 
 class AuthProvider(ABC):
@@ -62,12 +84,14 @@ class _SessionAuthMixin:
                 display_name=data.get("display_name") or data["user_id"],
                 email=data.get("email", ""),
                 groups=list(data.get("groups", [])),
+                role=data.get("role", "user"),
                 authenticated=True,
                 auth_mode=data.get("auth_mode", self.mode_name),
             )
         return UserContext(
             user_id="anonymous",
             display_name="未登录访客",
+            role="user",
             authenticated=False,
             auth_mode=self.mode_name,
         )
@@ -78,6 +102,7 @@ class _SessionAuthMixin:
             "display_name": user.display_name,
             "email": user.email,
             "groups": user.groups,
+            "role": user.role,
             "auth_mode": user.auth_mode,
         }
 
@@ -94,12 +119,16 @@ class _SessionAuthMixin:
 class NoAuthProvider(AuthProvider):
     """内网无认证模式（AUTH_MODE=none），默认直接放行。"""
 
+    def __init__(self, default_role: str = "admin") -> None:
+        self.default_role = "admin" if default_role == "admin" else "user"
+
     def get_current_user(self) -> UserContext:
         return UserContext(
             user_id="internal-dev",
             display_name="内网研发人员",
             email="",
             groups=["internal-developers"],
+            role=self.default_role,
             authenticated=True,
             auth_mode="none",
         )
@@ -120,9 +149,17 @@ class LocalAuthProvider(_SessionAuthMixin, AuthProvider):
     supports_credentials = True
     mode_name = "local"
 
-    def __init__(self, users_file: str = "", users_json: str = "") -> None:
+    def __init__(
+        self,
+        users_file: str = "",
+        users_json: str = "",
+        admin_users: list[str] | None = None,
+        admin_groups: list[str] | None = None,
+    ) -> None:
         self.users_file = users_file
         self.users_json = users_json
+        self.admin_users = admin_users or []
+        self.admin_groups = admin_groups or []
 
     def _load_users(self) -> dict[str, dict[str, Any]]:
         raw_data: Any = None
@@ -156,11 +193,21 @@ class LocalAuthProvider(_SessionAuthMixin, AuthProvider):
         if not check_password_hash(record["password_hash"], password):
             return None
 
+        groups = list(record.get("groups", []))
+        role = resolve_role(
+            username=uname,
+            groups=groups,
+            explicit_role=record.get("role"),
+            admin_users=self.admin_users,
+            admin_groups=self.admin_groups,
+        )
+
         return UserContext(
             user_id=uname,
             display_name=record.get("display_name") or uname,
             email=record.get("email", ""),
-            groups=list(record.get("groups", [])),
+            groups=groups,
+            role=role,
             authenticated=True,
             auth_mode="local",
         )
@@ -188,6 +235,8 @@ class LDAPAuthProvider(_SessionAuthMixin, AuthProvider):
         attr_groups: str = "memberOf",
         timeout: int = 5,
         local_fallback: LocalAuthProvider | None = None,
+        admin_users: list[str] | None = None,
+        admin_groups: list[str] | None = None,
     ) -> None:
         self.server_host = server_host
         self.port = port
@@ -203,6 +252,8 @@ class LDAPAuthProvider(_SessionAuthMixin, AuthProvider):
         self.attr_groups = attr_groups
         self.timeout = timeout
         self.local_fallback = local_fallback
+        self.admin_users = admin_users or []
+        self.admin_groups = admin_groups or []
 
     def _create_connection(self, user_dn: str | None = None, password: str | None = None) -> Connection:
         server = Server(
@@ -284,11 +335,18 @@ class LDAPAuthProvider(_SessionAuthMixin, AuthProvider):
                     except Exception:
                         pass
 
+            role = resolve_role(
+                username=username,
+                groups=groups,
+                admin_users=self.admin_users,
+                admin_groups=self.admin_groups,
+            )
             return UserContext(
                 user_id=username,
                 display_name=display_name,
                 email=email,
                 groups=groups,
+                role=role,
                 authenticated=True,
                 auth_mode="ldap",
             )
@@ -332,11 +390,18 @@ class LDAPAuthProvider(_SessionAuthMixin, AuthProvider):
                 except Exception:
                     pass
 
+        role = resolve_role(
+            username=username,
+            groups=groups,
+            admin_users=self.admin_users,
+            admin_groups=self.admin_groups,
+        )
         return UserContext(
             user_id=username,
             display_name=display_name,
             email=email,
             groups=groups,
+            role=role,
             authenticated=True,
             auth_mode="ldap",
         )
@@ -359,26 +424,47 @@ class LDAPAuthProvider(_SessionAuthMixin, AuthProvider):
 class OIDCAuthProvider(AuthProvider):
     """OIDC/SSO 认证骨架（AUTH_MODE=oidc 时启用，MVP 阶段仅预留扩展点）。"""
 
-    def __init__(self, issuer: str, client_id: str, client_secret: str, redirect_uri: str) -> None:
+    def __init__(
+        self,
+        issuer: str,
+        client_id: str,
+        client_secret: str,
+        redirect_uri: str,
+        admin_users: list[str] | None = None,
+        admin_groups: list[str] | None = None,
+    ) -> None:
         self.issuer = issuer
         self.client_id = client_id
         self.client_secret = client_secret
         self.redirect_uri = redirect_uri
+        self.admin_users = admin_users or []
+        self.admin_groups = admin_groups or []
 
     def get_current_user(self) -> UserContext:
         user_data = session.get("oidc_user")
         if user_data:
+            uname = user_data.get("sub", "unknown")
+            groups = user_data.get("groups", [])
+            role = resolve_role(
+                username=uname,
+                groups=groups,
+                explicit_role=user_data.get("role"),
+                admin_users=self.admin_users,
+                admin_groups=self.admin_groups,
+            )
             return UserContext(
-                user_id=user_data.get("sub", "unknown"),
+                user_id=uname,
                 display_name=user_data.get("name", "SSO 用户"),
                 email=user_data.get("email", ""),
-                groups=user_data.get("groups", []),
+                groups=groups,
+                role=role,
                 authenticated=True,
                 auth_mode="oidc",
             )
         return UserContext(
             user_id="anonymous",
             display_name="未登录访客",
+            role="user",
             authenticated=False,
             auth_mode="oidc",
         )
@@ -398,17 +484,24 @@ class OIDCAuthProvider(AuthProvider):
 
 def build_auth_provider(app: Flask) -> AuthProvider:
     mode = app.config.get("AUTH_MODE", "none").lower()
+    admin_users = list(app.config.get("ADMIN_USERS", []))
+    admin_groups = list(app.config.get("ADMIN_GROUPS", []))
+
     if mode == "oidc":
         return OIDCAuthProvider(
             issuer=app.config.get("OIDC_ISSUER", ""),
             client_id=app.config.get("OIDC_CLIENT_ID", ""),
             client_secret=app.config.get("OIDC_CLIENT_SECRET", ""),
             redirect_uri=app.config.get("OIDC_REDIRECT_URI", ""),
+            admin_users=admin_users,
+            admin_groups=admin_groups,
         )
     if mode == "local":
         return LocalAuthProvider(
             users_file=app.config.get("LOCAL_USERS_FILE", ""),
             users_json=app.config.get("LOCAL_USERS_JSON", ""),
+            admin_users=admin_users,
+            admin_groups=admin_groups,
         )
     if mode == "ldap":
         fallback = None
@@ -416,6 +509,8 @@ def build_auth_provider(app: Flask) -> AuthProvider:
             fallback = LocalAuthProvider(
                 users_file=app.config.get("LOCAL_USERS_FILE", ""),
                 users_json=app.config.get("LOCAL_USERS_JSON", ""),
+                admin_users=admin_users,
+                admin_groups=admin_groups,
             )
         return LDAPAuthProvider(
             server_host=app.config.get("LDAP_SERVER", ""),
@@ -432,8 +527,10 @@ def build_auth_provider(app: Flask) -> AuthProvider:
             attr_groups=app.config.get("LDAP_ATTR_GROUPS", "memberOf"),
             timeout=int(app.config.get("LDAP_TIMEOUT", 5)),
             local_fallback=fallback,
+            admin_users=admin_users,
+            admin_groups=admin_groups,
         )
-    return NoAuthProvider()
+    return NoAuthProvider(default_role=app.config.get("NONE_AUTH_ROLE", "admin"))
 
 
 def get_current_user() -> UserContext:
@@ -459,6 +556,19 @@ def login_required(view: Callable[..., Any]) -> Callable[..., Any]:
         user = get_current_user()
         if not user.authenticated:
             return redirect(url_for("auth.login", next=request.full_path))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def admin_required(view: Callable[..., Any]) -> Callable[..., Any]:
+    @wraps(view)
+    def wrapped(*args: Any, **kwargs: Any) -> Any:
+        user = get_current_user()
+        if not user.authenticated:
+            return redirect(url_for("auth.login", next=request.full_path))
+        if not user.is_admin:
+            abort(403)
         return view(*args, **kwargs)
 
     return wrapped

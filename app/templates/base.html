@@ -35,13 +35,22 @@
         <a class="portal-nav-link {% if request.blueprint == 'tools' %}active{% endif %}" href="{{ url_for('tools.list_tools') }}">工具平台</a>
 
         <div class="px-3 pt-3 pb-1 small text-uppercase text-muted fw-semibold">帮助与动态</div>
-        <a class="portal-nav-link {% if request.endpoint == 'main.import_excel' %}active{% endif %}" href="{{ url_for('main.import_excel') }}">Excel 批量导入</a>
+        {% if current_user.is_admin %}
+          <a class="portal-nav-link {% if request.endpoint == 'main.import_excel' %}active{% endif %}" href="{{ url_for('main.import_excel') }}">Excel 批量导入</a>
+        {% endif %}
         <a class="portal-nav-link {% if request.endpoint == 'main.support' %}active{% endif %}" href="{{ url_for('main.support') }}">支持与 FAQ</a>
         <a class="portal-nav-link {% if request.endpoint == 'main.changelog' %}active{% endif %}" href="{{ url_for('main.changelog') }}">更新日志</a>
       </nav>
 
       <div class="p-3 border-top small text-muted">
-        <div>当前用户：{{ current_user.display_name }}</div>
+        <div class="d-flex justify-content-between align-items-center">
+          <span>当前用户：{{ current_user.display_name }}</span>
+          {% if current_user.authenticated %}
+            <span class="badge text-bg-{{ 'primary' if current_user.is_admin else 'secondary' }}">
+              {{ 'admin' if current_user.is_admin else '普通用户' }}
+            </span>
+          {% endif %}
+        </div>
         <div class="d-flex justify-content-between align-items-center mt-1">
           <span>认证模式：<code>{{ auth_mode }}</code></span>
           {% if auth_mode != 'none' and current_user.authenticated %}
@@ -72,7 +81,9 @@
           <a class="portal-nav-link {% if request.blueprint == 'platforms' %}active{% endif %}" href="{{ url_for('platforms.list_platforms') }}">Kubernetes 平台</a>
           <a class="portal-nav-link {% if request.blueprint == 'tools' %}active{% endif %}" href="{{ url_for('tools.list_tools') }}">工具平台</a>
           <hr class="my-2 mx-3">
-          <a class="portal-nav-link {% if request.endpoint == 'main.import_excel' %}active{% endif %}" href="{{ url_for('main.import_excel') }}">Excel 批量导入</a>
+          {% if current_user.is_admin %}
+            <a class="portal-nav-link {% if request.endpoint == 'main.import_excel' %}active{% endif %}" href="{{ url_for('main.import_excel') }}">Excel 批量导入</a>
+          {% endif %}
           <a class="portal-nav-link {% if request.endpoint == 'main.support' %}active{% endif %}" href="{{ url_for('main.support') }}">支持与 FAQ</a>
           <a class="portal-nav-link {% if request.endpoint == 'main.changelog' %}active{% endif %}" href="{{ url_for('main.changelog') }}">更新日志</a>
         </nav>

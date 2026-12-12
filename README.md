@@ -98,15 +98,20 @@ docker compose up -d --build
 1. **`AUTH_MODE=none`**（默认）：内网免登录直接访问。
 2. **`AUTH_MODE=local`（本地普通账号）**：
    - 使用 `flask auth hash-password` 生成密码哈希（不存放明文密码）。
-   - 通过 `LOCAL_USERS_FILE`（挂载 JSON 文件）或 `LOCAL_USERS_JSON` 注入用户列表，格式示例：
+   - 通过 `LOCAL_USERS_FILE`（挂载 JSON 文件）或 `LOCAL_USERS_JSON` 注入用户列表，支持 `"role": "admin"` 或 `"user"`（默认 `"user"`）：
      ```json
-     {"users": [{"username": "dev", "password_hash": "scrypt:...", "display_name": "研发人员", "groups": ["dev"]}]}
+     {"users": [{"username": "ops", "password_hash": "scrypt:...", "display_name": "运维管理员", "role": "admin", "groups": ["ops"]}]}
      ```
 3. **`AUTH_MODE=ldap`（公司 LDAP / AD）**：
    - 配置 `LDAP_SERVER`、`LDAP_PORT`、`LDAP_BASE_DN`、`LDAP_BIND_DN`、`LDAP_BIND_PASSWORD`、`LDAP_USER_FILTER`（或 `LDAP_USER_DN_TEMPLATE`）。
    - 可选开启 `LDAP_ALLOW_LOCAL_FALLBACK=true`，在 LDAP 异常时允许本地应急账号登录。
 4. **`AUTH_MODE=oidc`（OIDC/SSO 骨架）**：
    - 在 `app/auth/providers.py` 中完善 `OIDCAuthProvider.login_url` 与 `handle_callback`，并注入 `OIDC_ISSUER`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET`、`OIDC_REDIRECT_URI`。
+
+### 角色与权限（admin / 普通用户）
+- **admin**：可访问「Excel 批量导入」（`/import`、`/import/template`）新增或批量生成内容。
+- **普通用户（user）**：可浏览所有服务目录、搜索、对比与支持页面；页面隐藏新增内容入口，直接访问 `/import` 返回 `403`。
+- 管理员判定方式：本地账号可在 JSON 中指定 `"role": "admin"`；LDAP / OIDC / 本地账号均可通过环境变量 `ADMIN_USERS`（逗号分隔用户名）或 `ADMIN_GROUPS`（逗号分隔组名）授予管理员权限；`AUTH_MODE=none` 时可通过 `NONE_AUTH_ROLE=user|admin` 控制默认角色。
 
 ---
 
