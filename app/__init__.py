@@ -3,7 +3,7 @@ from flask import Flask, g, render_template
 from flask_wtf.csrf import CSRFProtect
 
 from config import Config
-from .auth import auth_bp, build_auth_provider
+from .auth import auth_bp, auth_cli, build_auth_provider
 from .auth.providers import get_current_user
 from .blueprints import ansible_bp, api_bp, images_bp, main_bp, platforms_bp, tools_bp
 from .content_engine import FileContentRepository
@@ -33,6 +33,7 @@ def create_app(config_object: type[Config] | object | None = None) -> Flask:
 
     # 注册 CLI 命令
     app.cli.add_command(content_cli)
+    app.cli.add_command(auth_cli)
 
     # 注册 Blueprints
     app.register_blueprint(main_bp)

@@ -8,12 +8,32 @@ class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-in-production")
     CONTENT_DIR = Path(os.environ.get("CONTENT_DIR", BASE_DIR / "content"))
 
-    # 认证模式: none | oidc (预留)
+    # 认证模式: none | local | ldap | oidc
     AUTH_MODE = os.environ.get("AUTH_MODE", "none").lower()
     OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "")
     OIDC_CLIENT_ID = os.environ.get("OIDC_CLIENT_ID", "")
     OIDC_CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET", "")
     OIDC_REDIRECT_URI = os.environ.get("OIDC_REDIRECT_URI", "")
+
+    # 本地账号认证配置（AUTH_MODE=local 时使用，密码仅存哈希，不存明文）
+    LOCAL_USERS_FILE = os.environ.get("LOCAL_USERS_FILE", "")
+    LOCAL_USERS_JSON = os.environ.get("LOCAL_USERS_JSON", "")
+
+    # LDAP/AD 认证配置（AUTH_MODE=ldap 时使用）
+    LDAP_SERVER = os.environ.get("LDAP_SERVER", "")
+    LDAP_PORT = int(os.environ.get("LDAP_PORT", "389"))
+    LDAP_USE_SSL = os.environ.get("LDAP_USE_SSL", "false").lower() == "true"
+    LDAP_START_TLS = os.environ.get("LDAP_START_TLS", "false").lower() == "true"
+    LDAP_BASE_DN = os.environ.get("LDAP_BASE_DN", "")
+    LDAP_USER_DN_TEMPLATE = os.environ.get("LDAP_USER_DN_TEMPLATE", "")
+    LDAP_BIND_DN = os.environ.get("LDAP_BIND_DN", "")
+    LDAP_BIND_PASSWORD = os.environ.get("LDAP_BIND_PASSWORD", "")
+    LDAP_USER_FILTER = os.environ.get("LDAP_USER_FILTER", "(uid={username})")
+    LDAP_ATTR_NAME = os.environ.get("LDAP_ATTR_NAME", "cn")
+    LDAP_ATTR_EMAIL = os.environ.get("LDAP_ATTR_EMAIL", "mail")
+    LDAP_ATTR_GROUPS = os.environ.get("LDAP_ATTR_GROUPS", "memberOf")
+    LDAP_TIMEOUT = int(os.environ.get("LDAP_TIMEOUT", "5"))
+    LDAP_ALLOW_LOCAL_FALLBACK = os.environ.get("LDAP_ALLOW_LOCAL_FALLBACK", "false").lower() == "true"
 
     # 安全与 Cookie 配置
     WTF_CSRF_ENABLED = True

@@ -91,17 +91,22 @@ docker compose up -d --build
 
 ---
 
-## 5. 未来接入 OIDC / SSO
+## 5. 认证模式（none / local / ldap / oidc）
 
-业务路由仅依赖 `g.user` / `current_user` 与 `@login_required`，不耦合具体认证实现。切换步骤：
-1. 在 `app/auth/providers.py` 中完善 `OIDCAuthProvider.login_url` 与 `handle_callback`（接入 Authlib 或公司统一 IdP）。
-2. 通过环境变量或 Kubernetes Secret 注入：
-   - `AUTH_MODE=oidc`
-   - `OIDC_ISSUER`
-   - `OIDC_CLIENT_ID`
-   - `OIDC_CLIENT_SECRET`
-   - `OIDC_REDIRECT_URI`
-3. 启用 `visibility` 与 `allowed_groups` 字段过滤逻辑。
+业务路由仅依赖 `g.user` / `current_user` 与 `@login_required`，不耦合具体认证实现。通过 `AUTH_MODE` 环境变量切换：
+
+1. **`AUTH_MODE=none`**（默认）：内网免登录直接访问。
+2. **`AUTH_MODE=local`（本地普通账号）**：
+   - 使用 `flask auth hash-password` 生成密码哈希（不存放明文密码）。
+   - 通过 `LOCAL_USERS_FILE`（挂载 JSON 文件）或 `LOCAL_USERS_JSON` 注入用户列表，格式示例：
+     ```json
+     {"users": [{"username": "dev", "password_hash": "scrypt:...", "display_name": "研发人员", "groups": ["dev"]}]}
+     ```
+3. **`AUTH_MODE=ldap`（公司 LDAP / AD）**：
+   - 配置 `LDAP_SERVER`、`LDAP_PORT`、`LDAP_BASE_DN`、`LDAP_BIND_DN`、`LDAP_BIND_PASSWORD`、`LDAP_USER_FILTER`（或 `LDAP_USER_DN_TEMPLATE`）。
+   - 可选开启 `LDAP_ALLOW_LOCAL_FALLBACK=true`，在 LDAP 异常时允许本地应急账号登录。
+4. **`AUTH_MODE=oidc`（OIDC/SSO 骨架）**：
+   - 在 `app/auth/providers.py` 中完善 `OIDCAuthProvider.login_url` 与 `handle_callback`，并注入 `OIDC_ISSUER`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET`、`OIDC_REDIRECT_URI`。
 
 ---
 

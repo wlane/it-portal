@@ -1,8 +1,16 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from functools import wraps
+import json
+from pathlib import Path
 from typing import Any, Callable
+
 from flask import Flask, current_app, g, redirect, request, session, url_for
+from ldap3 import ALL, Connection, Server
+from ldap3.core.exceptions import LDAPException
+from ldap3.utils.conv import escape_filter_chars
+from ldap3.utils.dn import escape_rdn
+from werkzeug.security import check_password_hash
 
 
 @dataclass
@@ -17,6 +25,8 @@ class UserContext:
 
 class AuthProvider(ABC):
     """可插拔认证提供者接口。"""
+
+    supports_credentials: bool = False
 
     @abstractmethod
     def get_current_user(self) -> UserContext:
@@ -33,6 +43,52 @@ class AuthProvider(ABC):
     @abstractmethod
     def logout(self) -> None:
         ...
+
+    def authenticate(self, username: str, password: str) -> UserContext | None:
+        return None
+
+
+class _SessionAuthMixin:
+    """基于 Flask Session 存储登录态的公共逻辑（用于 local / ldap 模式）。"""
+
+    session_key = "auth_user"
+    mode_name = "local"
+
+    def get_current_user(self) -> UserContext:
+        data = session.get(self.session_key)
+        if isinstance(data, dict) and data.get("user_id"):
+            return UserContext(
+                user_id=data["user_id"],
+                display_name=data.get("display_name") or data["user_id"],
+                email=data.get("email", ""),
+                groups=list(data.get("groups", [])),
+                authenticated=True,
+                auth_mode=data.get("auth_mode", self.mode_name),
+            )
+        return UserContext(
+            user_id="anonymous",
+            display_name="未登录访客",
+            authenticated=False,
+            auth_mode=self.mode_name,
+        )
+
+    def save_session_user(self, user: UserContext) -> None:
+        session[self.session_key] = {
+            "user_id": user.user_id,
+            "display_name": user.display_name,
+            "email": user.email,
+            "groups": user.groups,
+            "auth_mode": user.auth_mode,
+        }
+
+    def login_url(self, next_url: str = "/") -> str:
+        return url_for("auth.login", next=next_url)
+
+    def handle_callback(self) -> UserContext:
+        return self.get_current_user()
+
+    def logout(self) -> None:
+        session.pop(self.session_key, None)
 
 
 class NoAuthProvider(AuthProvider):
@@ -56,6 +112,248 @@ class NoAuthProvider(AuthProvider):
 
     def logout(self) -> None:
         session.clear()
+
+
+class LocalAuthProvider(_SessionAuthMixin, AuthProvider):
+    """本地普通账号认证模式（AUTH_MODE=local），密码仅以哈希形式读取。"""
+
+    supports_credentials = True
+    mode_name = "local"
+
+    def __init__(self, users_file: str = "", users_json: str = "") -> None:
+        self.users_file = users_file
+        self.users_json = users_json
+
+    def _load_users(self) -> dict[str, dict[str, Any]]:
+        raw_data: Any = None
+        if self.users_file:
+            path = Path(self.users_file)
+            if path.exists():
+                raw_data = json.loads(path.read_text(encoding="utf-8"))
+        elif self.users_json:
+            raw_data = json.loads(self.users_json)
+
+        if not raw_data:
+            return {}
+
+        records = raw_data.get("users", []) if isinstance(raw_data, dict) else raw_data
+        users: dict[str, dict[str, Any]] = {}
+        for rec in records:
+            if isinstance(rec, dict) and rec.get("username") and rec.get("password_hash"):
+                users[str(rec["username"]).strip()] = rec
+        return users
+
+    def authenticate(self, username: str, password: str) -> UserContext | None:
+        uname = (username or "").strip()
+        if not uname or not password:
+            return None
+
+        users = self._load_users()
+        record = users.get(uname)
+        if not record:
+            return None
+
+        if not check_password_hash(record["password_hash"], password):
+            return None
+
+        return UserContext(
+            user_id=uname,
+            display_name=record.get("display_name") or uname,
+            email=record.get("email", ""),
+            groups=list(record.get("groups", [])),
+            authenticated=True,
+            auth_mode="local",
+        )
+
+
+class LDAPAuthProvider(_SessionAuthMixin, AuthProvider):
+    """LDAP / Active Directory 认证模式（AUTH_MODE=ldap）。"""
+
+    supports_credentials = True
+    mode_name = "ldap"
+
+    def __init__(
+        self,
+        server_host: str,
+        port: int = 389,
+        use_ssl: bool = False,
+        start_tls: bool = False,
+        base_dn: str = "",
+        user_dn_template: str = "",
+        bind_dn: str = "",
+        bind_password: str = "",
+        user_filter: str = "(uid={username})",
+        attr_name: str = "cn",
+        attr_email: str = "mail",
+        attr_groups: str = "memberOf",
+        timeout: int = 5,
+        local_fallback: LocalAuthProvider | None = None,
+    ) -> None:
+        self.server_host = server_host
+        self.port = port
+        self.use_ssl = use_ssl
+        self.start_tls = start_tls
+        self.base_dn = base_dn
+        self.user_dn_template = user_dn_template
+        self.bind_dn = bind_dn
+        self.bind_password = bind_password
+        self.user_filter = user_filter
+        self.attr_name = attr_name
+        self.attr_email = attr_email
+        self.attr_groups = attr_groups
+        self.timeout = timeout
+        self.local_fallback = local_fallback
+
+    def _create_connection(self, user_dn: str | None = None, password: str | None = None) -> Connection:
+        server = Server(
+            self.server_host,
+            port=self.port,
+            use_ssl=self.use_ssl,
+            get_info=ALL,
+            connect_timeout=self.timeout,
+        )
+        conn = Connection(
+            server,
+            user=user_dn,
+            password=password,
+            auto_bind=False,
+            receive_timeout=self.timeout,
+        )
+        conn.open()
+        if self.start_tls and not self.use_ssl:
+            conn.start_tls()
+        if not conn.bind():
+            conn.unbind()
+            raise LDAPException(f"LDAP bind failed: {conn.result}")
+        return conn
+
+    @staticmethod
+    def _extract_attr(entry: Any, attr_name: str) -> str:
+        if not attr_name or not hasattr(entry, attr_name):
+            return ""
+        val = getattr(entry, attr_name).value
+        if isinstance(val, list):
+            return str(val[0]) if val else ""
+        return str(val) if val else ""
+
+    @staticmethod
+    def _extract_groups(entry: Any, attr_name: str) -> list[str]:
+        if not attr_name or not hasattr(entry, attr_name):
+            return []
+        raw = getattr(entry, attr_name).values
+        groups: list[str] = []
+        for g_item in raw:
+            text = str(g_item)
+            if text.upper().startswith("CN="):
+                cn_part = text.split(",", 1)[0][3:].strip()
+                if cn_part:
+                    groups.append(cn_part)
+            elif text.strip():
+                groups.append(text.strip())
+        return groups
+
+    def _authenticate_ldap(self, username: str, password: str) -> UserContext | None:
+        if not self.server_host:
+            return None
+
+        attrs = [a for a in {self.attr_name, self.attr_email, self.attr_groups} if a]
+        user_dn = ""
+        display_name = username
+        email = ""
+        groups: list[str] = []
+
+        if self.user_dn_template:
+            safe_rdn = escape_rdn(username)
+            user_dn = self.user_dn_template.format(username=safe_rdn)
+            conn: Connection | None = None
+            try:
+                conn = self._create_connection(user_dn=user_dn, password=password)
+                if self.base_dn and attrs:
+                    search_filter = self.user_filter.format(username=escape_filter_chars(username))
+                    if conn.search(self.base_dn, search_filter, attributes=attrs) and conn.entries:
+                        entry = conn.entries[0]
+                        display_name = self._extract_attr(entry, self.attr_name) or username
+                        email = self._extract_attr(entry, self.attr_email)
+                        groups = self._extract_groups(entry, self.attr_groups)
+            except LDAPException:
+                return None
+            finally:
+                if conn is not None:
+                    try:
+                        conn.unbind()
+                    except Exception:
+                        pass
+
+            return UserContext(
+                user_id=username,
+                display_name=display_name,
+                email=email,
+                groups=groups,
+                authenticated=True,
+                auth_mode="ldap",
+            )
+
+        if not self.base_dn:
+            return None
+
+        search_conn: Connection | None = None
+        try:
+            search_conn = self._create_connection(
+                user_dn=self.bind_dn or None,
+                password=self.bind_password or None,
+            )
+            search_filter = self.user_filter.format(username=escape_filter_chars(username))
+            found = search_conn.search(self.base_dn, search_filter, attributes=attrs)
+            if not found or not search_conn.entries:
+                return None
+            entry = search_conn.entries[0]
+            user_dn = str(entry.entry_dn)
+            display_name = self._extract_attr(entry, self.attr_name) or username
+            email = self._extract_attr(entry, self.attr_email)
+            groups = self._extract_groups(entry, self.attr_groups)
+        except LDAPException:
+            return None
+        finally:
+            if search_conn is not None:
+                try:
+                    search_conn.unbind()
+                except Exception:
+                    pass
+
+        user_conn: Connection | None = None
+        try:
+            user_conn = self._create_connection(user_dn=user_dn, password=password)
+        except LDAPException:
+            return None
+        finally:
+            if user_conn is not None:
+                try:
+                    user_conn.unbind()
+                except Exception:
+                    pass
+
+        return UserContext(
+            user_id=username,
+            display_name=display_name,
+            email=email,
+            groups=groups,
+            authenticated=True,
+            auth_mode="ldap",
+        )
+
+    def authenticate(self, username: str, password: str) -> UserContext | None:
+        uname = (username or "").strip()
+        if not uname or not password:
+            return None
+
+        user = self._authenticate_ldap(uname, password)
+        if user is not None:
+            return user
+
+        if self.local_fallback is not None:
+            return self.local_fallback.authenticate(uname, password)
+
+        return None
 
 
 class OIDCAuthProvider(AuthProvider):
@@ -106,6 +404,34 @@ def build_auth_provider(app: Flask) -> AuthProvider:
             client_id=app.config.get("OIDC_CLIENT_ID", ""),
             client_secret=app.config.get("OIDC_CLIENT_SECRET", ""),
             redirect_uri=app.config.get("OIDC_REDIRECT_URI", ""),
+        )
+    if mode == "local":
+        return LocalAuthProvider(
+            users_file=app.config.get("LOCAL_USERS_FILE", ""),
+            users_json=app.config.get("LOCAL_USERS_JSON", ""),
+        )
+    if mode == "ldap":
+        fallback = None
+        if app.config.get("LDAP_ALLOW_LOCAL_FALLBACK", False):
+            fallback = LocalAuthProvider(
+                users_file=app.config.get("LOCAL_USERS_FILE", ""),
+                users_json=app.config.get("LOCAL_USERS_JSON", ""),
+            )
+        return LDAPAuthProvider(
+            server_host=app.config.get("LDAP_SERVER", ""),
+            port=int(app.config.get("LDAP_PORT", 389)),
+            use_ssl=bool(app.config.get("LDAP_USE_SSL", False)),
+            start_tls=bool(app.config.get("LDAP_START_TLS", False)),
+            base_dn=app.config.get("LDAP_BASE_DN", ""),
+            user_dn_template=app.config.get("LDAP_USER_DN_TEMPLATE", ""),
+            bind_dn=app.config.get("LDAP_BIND_DN", ""),
+            bind_password=app.config.get("LDAP_BIND_PASSWORD", ""),
+            user_filter=app.config.get("LDAP_USER_FILTER", "(uid={username})"),
+            attr_name=app.config.get("LDAP_ATTR_NAME", "cn"),
+            attr_email=app.config.get("LDAP_ATTR_EMAIL", "mail"),
+            attr_groups=app.config.get("LDAP_ATTR_GROUPS", "memberOf"),
+            timeout=int(app.config.get("LDAP_TIMEOUT", 5)),
+            local_fallback=fallback,
         )
     return NoAuthProvider()
 
