@@ -3,8 +3,10 @@ from pathlib import Path
 import zipfile
 
 from openpyxl import Workbook, load_workbook
+import pytest
 
 from app.content_engine import FileContentRepository
+from app.content_engine.excel_import import generate_excel_template
 
 
 def test_import_page_and_template_download(client):
@@ -109,6 +111,51 @@ def test_upload_existing_id_blocked_unless_overwrite_checked(client):
     )
     assert resp_allow.status_code == 200
     assert resp_allow.headers["Content-Type"] == "application/zip"
+
+
+def _upload_template(client, wb):
+    buf = io.BytesIO()
+    wb.save(buf)
+    wb.close()
+    buf.seek(0)
+    return client.post("/import", data={"file": (buf, "import.xlsx"), "allow_overwrite": "y"})
+
+
+def test_overwrite_cannot_move_item_to_another_sheet(client):
+    wb = load_workbook(io.BytesIO(generate_excel_template()))
+    wb["tools"]["A3"] = "nginx-base"
+    resp = _upload_template(client, wb)
+    html = resp.get_data(as_text=True)
+    assert resp.mimetype == "text/html"
+    assert "[tools]" in html and "images" in html and "禁止跨分类覆盖" in html
+
+
+@pytest.mark.parametrize("item_id,message", [
+    ("nginx-base", "与目标文件名"),
+    ("other-name", "已被 ID"),
+])
+def test_overwrite_respects_actual_file_path(client, temp_content_dir, item_id, message):
+    images = temp_content_dir / "images"
+    (images / "nginx-base.md").rename(images / "other-name.md")
+    repo = FileContentRepository(temp_content_dir)
+    repo.reload()
+    client.application.extensions["content_repo"] = repo
+    wb = load_workbook(io.BytesIO(generate_excel_template()))
+    wb["images"]["A3"] = item_id
+    resp = _upload_template(client, wb)
+    assert message in resp.get_data(as_text=True)
+
+
+def test_excel_required_fields_do_not_use_markdown_defaults(client):
+    wb = load_workbook(io.BytesIO(generate_excel_template()))
+    wb["tools"]["F3"] = None
+    wb["images"].delete_cols(6)
+    wb["ansible"]["D3"] = "， ,"
+    resp = _upload_template(client, wb)
+    html = resp.get_data(as_text=True)
+    assert "[tools]" in html and "[images]" in html and "[ansible]" in html
+    assert html.count("<code>status</code>：必填字段不能为空") == 2
+    assert "<code>tags</code>：必填字段不能为空" in html
 
 
 def test_upload_non_xlsx_rejected(client):

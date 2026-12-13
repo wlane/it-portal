@@ -1,5 +1,5 @@
 import io
-from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileAllowed, FileField, FileRequired
 from wtforms import BooleanField, SelectField, StringField, TextAreaField
@@ -8,6 +8,7 @@ from wtforms.validators import DataRequired, Length
 from app.auth import admin_required, login_required
 from app.content_engine import FileContentRepository
 from app.content_engine.excel_import import convert_excel_to_zip, generate_excel_template
+from app.content_engine.models import MODEL_REGISTRY
 
 main_bp = Blueprint("main", __name__)
 
@@ -67,6 +68,8 @@ def catalog():
     repo = _repo()
     q = request.args.get("q", "").strip()
     ctype = request.args.get("type", "").strip()
+    if ctype and ctype not in MODEL_REGISTRY:
+        abort(400, description="无效的服务分类 type")
     results = repo.search(query=q, content_type=ctype) if (q or ctype) else None
     return render_template(
         "main/catalog.html",
@@ -111,15 +114,15 @@ def import_excel():
     import_errors = []
 
     if form.validate_on_submit():
-        existing_ids = {
-            item.id
-            for ctype in ("images", "ansible", "platforms", "tools")
+        existing_items = {
+            item.id: item
+            for ctype in MODEL_REGISTRY
             for item in repo.list_items(ctype)
         }
         uploaded = form.file.data
         result, zip_bytes = convert_excel_to_zip(
             file_stream=uploaded.stream,
-            existing_ids=existing_ids,
+            existing_items=existing_items,
             allow_overwrite=bool(form.allow_overwrite.data),
         )
         if result.ok and zip_bytes is not None:

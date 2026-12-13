@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 import io
 import json
+from pathlib import Path
 import re
 from typing import Any, BinaryIO
 import zipfile
@@ -11,7 +12,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from pydantic import ValidationError
 import yaml
 
-from .models import MODEL_REGISTRY
+from .models import BaseContentItem, MODEL_REGISTRY
 
 LIST_FIELDS = {
     "tags",
@@ -283,7 +284,7 @@ def _dump_markdown_entry(frontmatter: dict[str, Any], body_markdown: str, fallba
 
 def convert_excel_to_zip(
     file_stream: BinaryIO,
-    existing_ids: set[str],
+    existing_items: dict[str, BaseContentItem],
     allow_overwrite: bool = False,
 ) -> tuple[ExcelImportResult, bytes | None]:
     """解析上传的 Excel，使用 Pydantic 模型校验并打包为 content/<type>/<id>.md zip。"""
@@ -311,6 +312,10 @@ def convert_excel_to_zip(
         return result, None
 
     seen_in_excel: dict[str, tuple[str, int]] = {}
+    occupied_paths = {
+        (entry.content_type, Path(entry.source_path).name.casefold()): entry.id
+        for entry in existing_items.values()
+    }
 
     for sheet_name in matched_sheets:
         ws = wb[sheet_name]
@@ -383,6 +388,13 @@ def convert_excel_to_zip(
             # 去除 None 以便触发 Pydantic 必填校验或默认值
             cleaned_payload = {k: v for k, v in payload.items() if v is not None}
 
+            # Markdown 允许使用默认值，但 Excel 模板要求显式填写这些字段。
+            required = ("status", "tags") if sheet_name == "ansible" else ("status",)
+            missing = [key for key in required if not cleaned_payload.get(key)]
+            for key in missing:
+                cleaned_payload.pop(key, None)
+                result.errors.append(ExcelRowError(sheet_name, row_idx, key, "必填字段不能为空"))
+
             try:
                 item = model_cls.model_validate(cleaned_payload)
             except ValidationError as exc:
@@ -391,6 +403,9 @@ def convert_excel_to_zip(
                     result.errors.append(
                         ExcelRowError(sheet=sheet_name, row=row_idx, field=loc, message=err["msg"])
                     )
+                continue
+
+            if missing:
                 continue
 
             # Excel 内部 ID 唯一性检查
@@ -406,7 +421,26 @@ def convert_excel_to_zip(
                 )
                 continue
 
-            is_overwrite = item.id in existing_ids
+            existing = existing_items.get(item.id)
+            is_overwrite = existing is not None
+            filename = f"{item.id}.md"
+            if existing is not None:
+                if existing.content_type != sheet_name:
+                    result.errors.append(ExcelRowError(
+                        sheet_name, row_idx, "id", f"ID `{item.id}` 属于 `{existing.content_type}`，禁止跨分类覆盖",
+                    ))
+                    continue
+                if Path(existing.source_path).name != filename:
+                    result.errors.append(ExcelRowError(
+                        sheet_name, row_idx, "id", f"原文件 `{existing.source_path}` 与目标文件名 `{filename}` 不一致",
+                    ))
+                    continue
+            owner_id = occupied_paths.get((sheet_name, filename.casefold()))
+            if owner_id is not None and owner_id != item.id:
+                result.errors.append(ExcelRowError(
+                    sheet_name, row_idx, "id", f"目标文件 `{filename}` 已被 ID `{owner_id}` 占用",
+                ))
+                continue
             if is_overwrite and not allow_overwrite:
                 result.errors.append(
                     ExcelRowError(
@@ -422,7 +456,7 @@ def convert_excel_to_zip(
 
             fm_dict = item.model_dump()
             md_text = _dump_markdown_entry(fm_dict, body_md, item.title)
-            rel_path = f"content/{sheet_name}/{item.id}.md"
+            rel_path = f"content/{sheet_name}/{filename}"
             result.entries.append(
                 GeneratedEntry(
                     content_type=sheet_name,

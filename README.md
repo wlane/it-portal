@@ -67,6 +67,12 @@ flask run --host=127.0.0.1 --port=5000
 3. 上传 `.xlsx` 文件，服务端在内存中完成 Pydantic 校验；通过后自动下载 `content-bundle.zip`（包含标准的 `content/<type>/<id>.md`）。
 4. 将解压后的 `.md` 文件提交到 Git 仓库，执行 `flask content validate` 后发布。
 
+Excel 中标为必填的字段不能省略，包括所有分类的 `status` 和 Ansible 的 `tags`。未修改的第 3 行示例也会导入，不需要时请删除。默认禁止覆盖；勾选允许覆盖后，只能更新同分类、同 ID 且原文件名为 `<id>.md` 的条目。跨分类重名、目标文件被其他 ID 占用或工作簿内 ID 重复时不生成 ZIP。
+
+### 搜索与筛选
+
+`/catalog` 和 `/api/search` 的 `type` 可留空或填写 `images`、`ansible`、`platforms`、`tools`，其他值返回 HTTP 400。API 支持跨分类的 `q` 和 `status`；`platform`、`arch` 仅匹配镜像，`risk_level`、`target_env` 仅匹配 Ansible，`category` 仅匹配工具。多个条件同时生效，分类冲突时返回空列表。
+
 ---
 
 ## 4. Docker 与 Nginx 部署
@@ -81,10 +87,12 @@ docker run --rm -p 8000:8000 -e SECRET_KEY="replace-me" it-portal:latest
 ### Gunicorn + Nginx 编排
 
 ```bash
-cp .env.example .env
-# 编辑 .env 中的 SECRET_KEY 等配置
+cp .env.example .env  # 仅首次部署，已有 .env 时请勿覆盖
+# 编辑 .env 中的 SECRET_KEY、AUTH_MODE、PORTAL_ENV 等配置
 docker compose up -d --build
 ```
+
+Compose 的 web 服务从项目根目录的 `.env` 读取运行配置；修改后执行 `docker compose up -d` 应用更新。环境文件不打入镜像。
 
 访问地址：`http://<内网服务器地址>:8080`  
 健康检查：`/healthz`（存活）与 `/readyz`（内容仓库就绪）。

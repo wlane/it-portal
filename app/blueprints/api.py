@@ -2,6 +2,7 @@ from flask import Blueprint, current_app, jsonify, request, url_for
 
 from app.auth import login_required
 from app.content_engine import FileContentRepository
+from app.content_engine.models import MODEL_REGISTRY
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -26,6 +27,8 @@ def search():
     repo: FileContentRepository = current_app.extensions["content_repo"]
     q = request.args.get("q", "").strip()
     content_type = request.args.get("type", "").strip()
+    if content_type and content_type not in MODEL_REGISTRY:
+        return jsonify({"error": "无效的服务分类 type", "allowed_types": list(MODEL_REGISTRY)}), 400
 
     filters = {
         "status": request.args.get("status", "").strip(),

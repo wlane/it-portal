@@ -188,7 +188,14 @@ class FileContentRepository(ContentRepository):
         filters = filters or {}
         q = query.strip().lower()
 
-        target_types = [content_type] if content_type in MODEL_REGISTRY else list(MODEL_REGISTRY.keys())
+        target_types = [content_type] if content_type else list(MODEL_REGISTRY)
+        for key, required_type in (
+            ("platform", "images"), ("arch", "images"),
+            ("risk_level", "ansible"), ("target_env", "ansible"),
+            ("category", "tools"),
+        ):
+            if filters.get(key, "").strip():
+                target_types = [ctype for ctype in target_types if ctype == required_type]
         results: list[BaseContentItem] = []
 
         for ctype in target_types:

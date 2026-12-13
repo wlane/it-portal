@@ -3,10 +3,7 @@ services:
     build: .
     container_name: it-portal-web
     env_file:
-      - .env.example
-    environment:
-      - AUTH_MODE=none
-      - PORTAL_ENV=internal
+      - .env
     expose:
       - "8000"
     healthcheck:

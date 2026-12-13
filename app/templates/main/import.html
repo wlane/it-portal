@@ -46,7 +46,7 @@
         <div class="form-check mb-3">
           {{ form.allow_overwrite(class="form-check-input") }}
           <label class="form-check-label small" for="{{ form.allow_overwrite.id }}">
-            {{ form.allow_overwrite.label.text }}（默认禁止，防止误覆盖已有线上条目）
+            {{ form.allow_overwrite.label.text }}（仅限同分类且原文件名为 <code>&lt;id&gt;.md</code>）
           </label>
         </div>
 
