@@ -6,13 +6,6 @@ from app.content_engine.models import MODEL_REGISTRY
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
-TYPE_TO_DETAIL_ENDPOINT = {
-    "images": "images.detail",
-    "ansible": "ansible.detail",
-    "platforms": "platforms.detail",
-    "tools": "tools.detail",
-}
-
 TYPE_LABELS = {
     "images": "容器镜像",
     "ansible": "Ansible 脚本",
@@ -30,16 +23,20 @@ def search():
     if content_type and content_type not in MODEL_REGISTRY:
         return jsonify({"error": "无效的服务分类 type", "allowed_types": list(MODEL_REGISTRY)}), 400
 
+    limit = request.args.get("limit", type=int)
+    if "limit" in request.args and (limit is None or limit < 1):
+        return jsonify({"error": "limit 必须为正整数"}), 400
+
     filters = {
-        "status": request.args.get("status", "").strip(),
-        "platform": request.args.get("platform", "").strip(),
-        "arch": request.args.get("arch", "").strip(),
-        "risk_level": request.args.get("risk_level", "").strip(),
-        "target_env": request.args.get("target_env", "").strip(),
-        "category": request.args.get("category", "").strip(),
+        key: request.args[key]
+        for key in ("status", "platform", "arch", "risk_level", "target_env", "category")
+        if key in request.args
     }
 
     items = repo.search(query=q, content_type=content_type, filters=filters)
+    count = len(items)
+    if limit is not None:
+        items = items[:limit]
     payload = [
         {
             "id": item.id,
@@ -51,9 +48,9 @@ def search():
             "owner": item.owner,
             "status": item.status,
             "updated_at": item.updated_at.isoformat(),
-            "url": url_for(TYPE_TO_DETAIL_ENDPOINT[item.content_type], item_id=item.id),
+            "url": url_for(f"{item.content_type}.detail", item_id=item.id),
         }
         for item in items
     ]
 
-    return jsonify({"query": q, "type": content_type, "count": len(payload), "items": payload})
+    return jsonify({"query": q, "type": content_type, "count": count, "items": payload})

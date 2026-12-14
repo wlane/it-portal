@@ -81,45 +81,54 @@
     var dropdown = document.getElementById("global-search-dropdown");
     if (!input || !dropdown) return;
 
+    var timer = null;
+    var controller = null;
+    function closeSuggestions() {
+      clearTimeout(timer);
+      if (controller) controller.abort();
+      dropdown.classList.add("d-none");
+      dropdown.innerHTML = "";
+    }
+
     document.addEventListener("keydown", function (e) {
       if (e.key === "/" && !isEditable(document.activeElement)) {
         e.preventDefault();
         input.focus();
         input.select();
       } else if (e.key === "Escape") {
-        dropdown.classList.add("d-none");
+        closeSuggestions();
       }
     });
 
-    var timer = null;
-    input.addEventListener("input", function () {
+    input.addEventListener("input", scheduleSearch);
+    input.addEventListener("compositionend", scheduleSearch);
+    function scheduleSearch(event) {
+      closeSuggestions();
       var q = input.value.trim();
-      clearTimeout(timer);
-      if (!q) {
-        dropdown.classList.add("d-none");
-        dropdown.innerHTML = "";
-        return;
-      }
+      if (!q || event.isComposing) return;
       timer = setTimeout(function () {
-        fetch("/api/search?q=" + encodeURIComponent(q))
+        controller = new AbortController();
+        var signal = controller.signal;
+        fetch("/api/search?limit=8&q=" + encodeURIComponent(q), { signal: signal })
           .then(function (resp) {
             if (!resp.ok) throw new Error("search failed");
             return resp.json();
           })
           .then(function (data) {
-            renderDropdown(dropdown, data.items || [], q);
+            if (!signal.aborted) renderDropdown(dropdown, data.items, q);
           })
           .catch(function () {
+            if (signal.aborted) return;
             dropdown.innerHTML =
               '<div class="p-3 text-danger small">搜索服务暂时不可用，请按回车前往服务目录查看。</div>';
             dropdown.classList.remove("d-none");
           });
       }, 180);
-    });
+    }
 
     document.addEventListener("click", function (e) {
       if (!input.contains(e.target) && !dropdown.contains(e.target)) {
-        dropdown.classList.add("d-none");
+        closeSuggestions();
       }
     });
   }
@@ -135,7 +144,6 @@
     }
 
     var html = items
-      .slice(0, 8)
       .map(function (item) {
         return (
           '<a class="search-dropdown-item" href="' +

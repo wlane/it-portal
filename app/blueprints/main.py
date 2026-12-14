@@ -47,17 +47,11 @@ def _repo() -> FileContentRepository:
 def index():
     repo = _repo()
     cfg = repo.get_categories_config()
-    counts = {
-        "images": len(repo.list_items("images")),
-        "ansible": len(repo.list_items("ansible")),
-        "platforms": len(repo.list_items("platforms")),
-        "tools": len(repo.list_items("tools")),
-    }
     return render_template(
         "main/index.html",
         categories=cfg.categories,
         announcements=cfg.announcements,
-        counts=counts,
+        counts=repo.item_counts(),
         recent_items=repo.recent_items(limit=6),
     )
 

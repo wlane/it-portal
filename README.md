@@ -71,6 +71,8 @@ Excel 中标为必填的字段不能省略，包括所有分类的 `status` 和 
 
 ### 搜索与筛选
 
+顶部搜索框支持 `/` 聚焦、`Esc` 关闭建议，最多展示 8 条。`/api/search` 可传正整数 `limit` 限制返回条数，未传时返回全部匹配项，`count` 始终表示匹配总数。内容加载时生成搜索索引，按更新时间降序、标题升序排列。
+
 `/catalog` 和 `/api/search` 的 `type` 可留空或填写 `images`、`ansible`、`platforms`、`tools`，其他值返回 HTTP 400。API 支持跨分类的 `q` 和 `status`；`platform`、`arch` 仅匹配镜像，`risk_level`、`target_env` 仅匹配 Ansible，`category` 仅匹配工具。多个条件同时生效，分类冲突时返回空列表。
 
 ---

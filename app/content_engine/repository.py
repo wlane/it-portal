@@ -13,7 +13,7 @@ from .models import (
     PlatformItem,
     ToolItem,
 )
-from .parser import parse_markdown_frontmatter, render_safe_markdown
+from .parser import SAFE_LOADER, parse_markdown_frontmatter, render_safe_markdown
 
 
 class ContentRepository(ABC):
@@ -54,15 +54,14 @@ class FileContentRepository(ContentRepository):
 
     def __init__(self, content_dir: Path) -> None:
         self.content_dir = Path(content_dir)
-        self._items: dict[str, list[BaseContentItem]] = {k: [] for k in MODEL_REGISTRY}
+        self._search_rows: dict[str, list[tuple[BaseContentItem, str]]] = {}
         self._index: dict[str, dict[str, BaseContentItem]] = {k: {} for k in MODEL_REGISTRY}
         self._categories = CategoriesConfig()
         self._ready = False
 
     def reload(self) -> None:
         errors: list[dict[str, str]] = []
-        new_items: dict[str, list[BaseContentItem]] = {k: [] for k in MODEL_REGISTRY}
-        new_index: dict[str, dict[str, BaseContentItem]] = {k: {} for k in MODEL_REGISTRY}
+        items_by_id: dict[str, BaseContentItem] = {}
 
         if not self.content_dir.exists():
             raise ContentValidationError(
@@ -73,7 +72,7 @@ class FileContentRepository(ContentRepository):
         new_categories = CategoriesConfig()
         if cat_file.exists():
             try:
-                raw_cat = yaml.safe_load(cat_file.read_text(encoding="utf-8")) or {}
+                raw_cat = yaml.load(cat_file.read_text(encoding="utf-8"), Loader=SAFE_LOADER) or {}
                 new_categories = CategoriesConfig.model_validate(raw_cat)
             except ValidationError as exc:
                 for err in exc.errors():
@@ -82,7 +81,6 @@ class FileContentRepository(ContentRepository):
             except Exception as exc:
                 errors.append({"file": str(cat_file), "field": "yaml", "message": str(exc)})
 
-        seen_global_ids: dict[str, str] = {}
         for content_type, model_cls in MODEL_REGISTRY.items():
             type_dir = self.content_dir / content_type
             if not type_dir.exists():
@@ -108,42 +106,38 @@ class FileContentRepository(ContentRepository):
                         errors.append({"file": rel_path, "field": loc, "message": err["msg"]})
                     continue
 
-                if item.id in new_index[content_type]:
-                    dup_file = new_index[content_type][item.id].source_path
+                previous = items_by_id.get(item.id)
+                if previous is not None:
+                    reason = "重复" if previous.content_type == content_type else "全局重复"
                     errors.append(
                         {
                             "file": rel_path,
                             "field": "id",
-                            "message": f"ID `{item.id}` 与 `{dup_file}` 重复",
-                        }
-                    )
-                    continue
-                if item.id in seen_global_ids:
-                    errors.append(
-                        {
-                            "file": rel_path,
-                            "field": "id",
-                            "message": f"ID `{item.id}` 与 `{seen_global_ids[item.id]}` 全局重复",
+                            "message": f"ID `{item.id}` 与 `{previous.source_path}` {reason}",
                         }
                     )
                     continue
 
-                seen_global_ids[item.id] = rel_path
                 item.content_type = content_type
                 item.source_path = rel_path
                 item.body_markdown = body_md
                 item.body_html = render_safe_markdown(body_md)
 
-                new_items[content_type].append(item)
-                new_index[content_type][item.id] = item
+                items_by_id[item.id] = item
 
         if errors:
             raise ContentValidationError(errors)
 
-        for content_type in new_items:
-            new_items[content_type].sort(key=lambda x: (-x.updated_at.toordinal(), x.title.lower()))
+        new_index: dict[str, dict[str, BaseContentItem]] = {k: {} for k in MODEL_REGISTRY}
+        rows: dict[str, list[tuple[BaseContentItem, str]]] = {k: [] for k in MODEL_REGISTRY}
+        rows[""] = []  # 空分类对应全局搜索，分类索引沿用相同顺序。
+        for item in sorted(items_by_id.values(), key=lambda x: (-x.updated_at.toordinal(), x.title.lower())):
+            new_index[item.content_type][item.id] = item
+            row = (item, self._search_text(item))
+            rows[""].append(row)
+            rows[item.content_type].append(row)
 
-        self._items = new_items
+        self._search_rows = rows
         self._index = new_index
         self._categories = new_categories
         self._ready = True
@@ -155,29 +149,28 @@ class FileContentRepository(ContentRepository):
         return self._categories
 
     def list_items(self, content_type: str) -> list[BaseContentItem]:
-        return list(self._items.get(content_type, []))
+        return list(self._index.get(content_type, {}).values())
+
+    def item_counts(self) -> dict[str, int]:
+        return {key: len(items) for key, items in self._index.items()}
 
     def list_images(self) -> list[ImageItem]:
-        return list(self._items.get("images", []))  # type: ignore[return-value]
+        return self.list_items("images")  # type: ignore[return-value]
 
     def list_ansible(self) -> list[AnsibleItem]:
-        return list(self._items.get("ansible", []))  # type: ignore[return-value]
+        return self.list_items("ansible")  # type: ignore[return-value]
 
     def list_platforms(self) -> list[PlatformItem]:
-        return list(self._items.get("platforms", []))  # type: ignore[return-value]
+        return self.list_items("platforms")  # type: ignore[return-value]
 
     def list_tools(self) -> list[ToolItem]:
-        return list(self._items.get("tools", []))  # type: ignore[return-value]
+        return self.list_items("tools")  # type: ignore[return-value]
 
     def get_item(self, content_type: str, item_id: str) -> BaseContentItem | None:
         return self._index.get(content_type, {}).get(item_id)
 
     def recent_items(self, limit: int = 6) -> list[BaseContentItem]:
-        all_items: list[BaseContentItem] = []
-        for items in self._items.values():
-            all_items.extend(items)
-        all_items.sort(key=lambda x: (-x.updated_at.toordinal(), x.title.lower()))
-        return all_items[:limit]
+        return [item for item, _ in self._search_rows.get("", [])[:limit]]
 
     def search(
         self,
@@ -185,32 +178,25 @@ class FileContentRepository(ContentRepository):
         content_type: str = "",
         filters: dict[str, str] | None = None,
     ) -> list[BaseContentItem]:
-        filters = filters or {}
+        filters = {k: v.strip() for k, v in (filters or {}).items() if v.strip()}
         q = query.strip().lower()
 
-        target_types = [content_type] if content_type else list(MODEL_REGISTRY)
         for key, required_type in (
             ("platform", "images"), ("arch", "images"),
             ("risk_level", "ansible"), ("target_env", "ansible"),
             ("category", "tools"),
         ):
-            if filters.get(key, "").strip():
-                target_types = [ctype for ctype in target_types if ctype == required_type]
-        results: list[BaseContentItem] = []
-
-        for ctype in target_types:
-            for item in self._items.get(ctype, []):
-                if q and not self._matches_query(item, q):
-                    continue
-                if not self._matches_filters(item, filters):
-                    continue
-                results.append(item)
-
-        results.sort(key=lambda x: (-x.updated_at.toordinal(), x.title.lower()))
-        return results
+            if key in filters:
+                if content_type and content_type != required_type:
+                    return []
+                content_type = required_type
+        return [
+            item for item, text in self._search_rows.get(content_type, [])
+            if (not q or q in text) and (not filters or self._matches_filters(item, filters))
+        ]
 
     @staticmethod
-    def _matches_query(item: BaseContentItem, q: str) -> bool:
+    def _search_text(item: BaseContentItem) -> str:
         haystack_parts = [
             item.id,
             item.title,
@@ -227,33 +213,32 @@ class FileContentRepository(ContentRepository):
         elif isinstance(item, ToolItem):
             haystack_parts.extend([item.purpose, item.category, " ".join(item.use_cases)])
 
-        haystack = " ".join(haystack_parts).lower()
-        return q in haystack
+        return " ".join(haystack_parts).lower()
 
     @staticmethod
     def _matches_filters(item: BaseContentItem, filters: dict[str, str]) -> bool:
-        status = filters.get("status", "").strip()
+        status = filters.get("status")
         if status and item.status != status:
             return False
 
         if isinstance(item, ImageItem):
-            platform = filters.get("platform", "").strip().lower()
-            arch = filters.get("arch", "").strip().lower()
+            platform = filters.get("platform", "").lower()
+            arch = filters.get("arch", "").lower()
             if platform and platform not in [p.lower() for p in item.platforms]:
                 return False
             if arch and arch not in [a.lower() for a in item.arch]:
                 return False
 
         elif isinstance(item, AnsibleItem):
-            risk = filters.get("risk_level", "").strip()
-            env = filters.get("target_env", "").strip().lower()
+            risk = filters.get("risk_level")
+            env = filters.get("target_env", "").lower()
             if risk and item.risk_level != risk:
                 return False
             if env and env not in [e.lower() for e in item.target_env]:
                 return False
 
         elif isinstance(item, ToolItem):
-            category = filters.get("category", "").strip()
+            category = filters.get("category")
             if category and item.category != category:
                 return False
 

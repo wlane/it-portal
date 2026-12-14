@@ -17,6 +17,23 @@ def test_real_content_validates():
     assert len(repo.list_tools()) >= 4
 
 
+def test_reload_refreshes_search_and_recent_only_after_validation(temp_content_dir: Path):
+    repo = FileContentRepository(temp_content_dir)
+    repo.reload()
+    image = temp_content_dir / "images" / "nginx-base.md"
+    original = image.read_text(encoding="utf-8")
+    image.write_text("invalid", encoding="utf-8")
+    with pytest.raises(ContentValidationError):
+        repo.reload()
+    assert repo.search("nginx-base", "images")
+
+    image.write_text(original.replace("nginx-base", "fresh-example"), encoding="utf-8")
+    repo.reload()
+    assert not repo.search("nginx-base", "images")
+    assert [item.id for item in repo.search(" FRESH-EXAMPLE ")] == ["fresh-example"]
+    assert repo.recent_items(100) == repo.search()
+
+
 def test_missing_field_reports_file_and_field(temp_content_dir: Path):
     bad_file = temp_content_dir / "images" / "broken.md"
     bad_file.write_text(

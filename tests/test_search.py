@@ -1,6 +1,15 @@
 import pytest
 
 
+def test_search_limit_preserves_order_and_total(client):
+    full = client.get("/api/search").get_json()
+    limited = client.get("/api/search?limit=2").get_json()
+    assert limited["items"] == full["items"][:2]
+    assert limited["count"] == len(full["items"]) > 2
+    for value in ("0", "-1", "abc"):
+        assert client.get(f"/api/search?limit={value}").status_code == 400
+
+
 def test_invalid_type_is_not_a_global_search(client):
     resp = client.get("/api/search?type=typo")
     assert resp.status_code == 400

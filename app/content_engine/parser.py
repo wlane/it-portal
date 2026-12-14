@@ -4,6 +4,8 @@ import bleach
 import markdown
 import yaml
 
+SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
 ALLOWED_TAGS = [
     "p", "br", "strong", "em", "code", "pre", "blockquote",
     "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6",
@@ -55,7 +57,7 @@ def parse_markdown_frontmatter(file_path: Path) -> tuple[dict[str, Any], str]:
     fm_text = parts[1]
     body_text = parts[2].lstrip("\r\n")
 
-    data = yaml.safe_load(fm_text)
+    data = yaml.load(fm_text, Loader=SAFE_LOADER)
     if data is None:
         data = {}
     if not isinstance(data, dict):

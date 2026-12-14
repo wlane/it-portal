@@ -14,6 +14,8 @@ import yaml
 
 from .models import BaseContentItem, MODEL_REGISTRY
 
+SAFE_DUMPER = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
+
 LIST_FIELDS = {
     "tags",
     "allowed_groups",
@@ -259,17 +261,9 @@ def _is_hint_row(row_dict: dict[str, Any]) -> bool:
 
 
 def _dump_markdown_entry(frontmatter: dict[str, Any], body_markdown: str, fallback_title: str) -> str:
-    clean_fm = {}
-    for k, v in frontmatter.items():
-        if k in RUNTIME_FIELDS:
-            continue
-        if isinstance(v, date):
-            clean_fm[k] = v.isoformat()
-        else:
-            clean_fm[k] = v
-
-    yaml_text = yaml.safe_dump(
-        clean_fm,
+    yaml_text = yaml.dump(
+        frontmatter,
+        Dumper=SAFE_DUMPER,
         allow_unicode=True,
         sort_keys=False,
         default_flow_style=False,
@@ -333,16 +327,14 @@ def convert_excel_to_zip(
             )
             continue
 
+        columns = [(idx, name) for idx, name in enumerate(headers) if name]
+        # Markdown 允许使用默认值，但 Excel 模板要求显式填写这些字段。
+        required = ("status", "tags") if sheet_name == "ansible" else ("status",)
         for row_idx, values in enumerate(rows_iter, start=2):
             if not values or all(v is None or str(v).strip() == "" for v in values):
                 continue
 
-            raw_dict: dict[str, Any] = {}
-            for col_idx, col_name in enumerate(headers):
-                if not col_name:
-                    continue
-                val = values[col_idx] if col_idx < len(values) else None
-                raw_dict[col_name] = val
+            raw_dict = {name: values[idx] if idx < len(values) else None for idx, name in columns}
 
             # 跳过第 2 行中文提示行
             if row_idx == 2 and _is_hint_row(raw_dict):
@@ -388,8 +380,6 @@ def convert_excel_to_zip(
             # 去除 None 以便触发 Pydantic 必填校验或默认值
             cleaned_payload = {k: v for k, v in payload.items() if v is not None}
 
-            # Markdown 允许使用默认值，但 Excel 模板要求显式填写这些字段。
-            required = ("status", "tags") if sheet_name == "ansible" else ("status",)
             missing = [key for key in required if not cleaned_payload.get(key)]
             for key in missing:
                 cleaned_payload.pop(key, None)
@@ -454,7 +444,7 @@ def convert_excel_to_zip(
 
             seen_in_excel[item.id] = (sheet_name, row_idx)
 
-            fm_dict = item.model_dump()
+            fm_dict = item.model_dump(mode="json", exclude=RUNTIME_FIELDS)
             md_text = _dump_markdown_entry(fm_dict, body_md, item.title)
             rel_path = f"content/{sheet_name}/{filename}"
             result.entries.append(
