@@ -1,0 +1,90 @@
+<mxfile host="localhost">
+  <diagram id="8ycxef49-f74x" name="Page-1">
+    <mxGraphModel dx="2178" dy="1096" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" parent="1" style="text;fontSize=22;fontStyle=1;fontColor=#123353;whiteSpace=wrap;html=1;" value="运维服务门户  /  系统架构" vertex="1">
+          <mxGeometry height="36" width="400" x="30" y="18" as="geometry" />
+        </mxCell>
+        <mxCell id="3" parent="1" style="text;align=right;fontColor=#52677D;fontSize=13;whiteSpace=wrap;html=1;" value="IT PORTAL　·　Docker Compose 部署" vertex="1">
+          <mxGeometry height="25" width="320" x="450" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="4" parent="1" style="rounded=1;arcSize=14;fontSize=13;fillColor=#EFF6FF;strokeColor=#759DD0;fontColor=#163C69;whiteSpace=wrap;html=1;" value="&lt;b&gt;内网浏览器&lt;/b&gt;&lt;br&gt;普通用户 · 管理员&lt;br&gt;Bootstrap 5 + JS" vertex="1">
+          <mxGeometry height="70" width="180" x="30" y="72" as="geometry" />
+        </mxCell>
+        <mxCell id="5" parent="1" style="rounded=1;arcSize=14;fontSize=13;fillColor=#EFF6FF;strokeColor=#759DD0;fontColor=#163C69;whiteSpace=wrap;html=1;" value="&lt;b&gt;Nginx 反向代理&lt;/b&gt;&lt;br&gt;宿主机 8080 → 容器 80&lt;br&gt;/static/ 设置 7 天缓存" vertex="1">
+          <mxGeometry height="70" width="200" x="300" y="72" as="geometry" />
+        </mxCell>
+        <mxCell id="6" parent="1" style="rounded=1;arcSize=14;fontSize=13;fillColor=#EFF6FF;strokeColor=#759DD0;fontColor=#163C69;whiteSpace=wrap;html=1;" value="&lt;b&gt;Gunicorn · web:8000&lt;/b&gt;&lt;br&gt;2 进程 × 4 线程&lt;br&gt;就绪检查 /readyz" vertex="1">
+          <mxGeometry height="70" width="180" x="590" y="72" as="geometry" />
+        </mxCell>
+        <mxCell id="7" parent="1" style="rounded=1;arcSize=14;fillColor=#173B62;strokeColor=none;fontColor=#FFFFFF;fontSize=14;whiteSpace=wrap;html=1;" value="&lt;b&gt;Flask 应用　·　Python 3.14&lt;/b&gt;&lt;br&gt;应用工厂 create_app　 /　CSRF 保护　 /　用户上下文" vertex="1">
+          <mxGeometry height="62" width="470" x="300" y="186" as="geometry" />
+        </mxCell>
+        <mxCell id="8" parent="1" style="rounded=1;fillColor=#F3EEFF;strokeColor=#9681CC;fontColor=#543783;fontSize=13;whiteSpace=wrap;html=1;" value="&lt;b&gt;认证与角色权限&lt;/b&gt;&lt;br&gt;默认免登录 · 本地 · LDAP&lt;br&gt;OIDC 仅预留接口" vertex="1">
+          <mxGeometry height="62" width="180" x="30" y="186" as="geometry" />
+        </mxCell>
+        <mxCell id="9" parent="1" style="rounded=1;arcSize=14;fontSize=13;fillColor=#FFF6E5;strokeColor=#DDA344;fontColor=#80480D;whiteSpace=wrap;html=1;" value="&lt;b&gt;管理入口 · /import&lt;/b&gt;&lt;br&gt;仅管理员上传 Excel&lt;br&gt;校验并生成 Markdown ZIP" vertex="1">
+          <mxGeometry height="86" width="180" x="30" y="302" as="geometry" />
+        </mxCell>
+        <mxCell id="10" parent="1" style="rounded=1;arcSize=14;fontSize=13;fillColor=#EFF6FF;strokeColor=#759DD0;fontColor=#163C69;whiteSpace=wrap;html=1;" value="&lt;b&gt;业务蓝图 · Jinja2 / JSON&lt;/b&gt;&lt;br&gt;目录、详情与 /api/search&lt;br&gt;镜像 · Ansible · 平台 · 工具" vertex="1">
+          <mxGeometry height="86" width="200" x="300" y="302" as="geometry" />
+        </mxCell>
+        <mxCell id="11" parent="1" style="rounded=1;arcSize=14;fontSize=13;fillColor=#E8F8F4;strokeColor=#43A48F;fontColor=#11584B;whiteSpace=wrap;html=1;" value="&lt;b&gt;FileContentRepository&lt;/b&gt;&lt;br&gt;解析 Markdown 与 YAML&lt;br&gt;Pydantic 校验&lt;br&gt;进程内分类与搜索索引" vertex="1">
+          <mxGeometry height="86" width="180" x="590" y="302" as="geometry" />
+        </mxCell>
+        <mxCell id="12" parent="1" style="rounded=1;arcSize=14;fontSize=13;fillColor=#FFF6E5;strokeColor=#DDA344;fontColor=#80480D;whiteSpace=wrap;html=1;" value="&lt;b&gt;Git 内容维护&lt;/b&gt;&lt;br&gt;解压后提交 Markdown&lt;br&gt;也可直接编辑条目" vertex="1">
+          <mxGeometry height="74" width="180" x="30" y="454" as="geometry" />
+        </mxCell>
+        <mxCell id="13" parent="1" style="rounded=1;arcSize=14;fontSize=13;fillColor=#FFF6E5;strokeColor=#DDA344;fontColor=#80480D;whiteSpace=wrap;html=1;" value="&lt;b&gt;Docker 构建与发布&lt;/b&gt;&lt;br&gt;flask content validate&lt;br&gt;校验通过后部署新镜像" vertex="1">
+          <mxGeometry height="74" width="200" x="300" y="454" as="geometry" />
+        </mxCell>
+        <mxCell id="14" parent="1" style="rounded=1;arcSize=14;fontSize=13;fillColor=#E8F8F4;strokeColor=#43A48F;fontColor=#11584B;whiteSpace=wrap;html=1;" value="&lt;b&gt;镜像内文件 · content/&lt;/b&gt;&lt;br&gt;categories.yaml&lt;br&gt;各分类 Markdown 文件" vertex="1">
+          <mxGeometry height="74" width="180" x="590" y="454" as="geometry" />
+        </mxCell>
+        <mxCell id="15" parent="1" style="text;align=center;fontColor=#52677D;fontSize=12;whiteSpace=wrap;html=1;" value="实线：运行时请求与数据加载　　  虚线：内容维护与发布　　  Excel 导入仅返回 ZIP，不写入线上文件。" vertex="1">
+          <mxGeometry height="26" width="740" x="30" y="554" as="geometry" />
+        </mxCell>
+        <mxCell id="16" edge="1" parent="1" source="4" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=1.5;strokeColor=#476785;fontColor=#334E68;labelBackgroundColor=#FFFFFF;fontSize=11;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="5" value="HTTP">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="17" edge="1" parent="1" source="5" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=1.5;strokeColor=#476785;fontColor=#334E68;labelBackgroundColor=#FFFFFF;fontSize=11;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="6" value="反向代理">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="18" edge="1" parent="1" source="6" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=1.5;strokeColor=#476785;fontColor=#334E68;labelBackgroundColor=#FFFFFF;fontSize=11;endArrow=block;exitX=0.5;exitY=1;entryY=0;entryX=0.8085;html=1;" target="7" value="WSGI">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="19" edge="1" parent="1" source="7" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=1.5;strokeColor=#476785;fontColor=#334E68;labelBackgroundColor=#FFFFFF;fontSize=11;endArrow=block;exitX=0;exitY=0.5;entryX=1;entryY=0.5;html=1;" target="8" value="身份与角色">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="20" edge="1" parent="1" source="7" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=1.5;strokeColor=#476785;fontColor=#334E68;labelBackgroundColor=#FFFFFF;fontSize=11;endArrow=block;exitY=1;entryX=0.5;entryY=0;exitX=0.1;html=1;" target="9" value="管理员请求">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="347" y="275" />
+              <mxPoint x="120" y="275" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="21" edge="1" parent="1" source="7" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=1.5;strokeColor=#476785;fontColor=#334E68;labelBackgroundColor=#FFFFFF;fontSize=11;endArrow=block;exitY=1;entryX=0.5;entryY=0;exitX=0.2128;html=1;" target="10" value="页面与 API">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="22" edge="1" parent="1" source="10" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=1.5;strokeColor=#476785;fontColor=#334E68;labelBackgroundColor=#FFFFFF;fontSize=11;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="11" value="查询与筛选">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="23" edge="1" parent="1" source="14" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=1.5;fontColor=#334E68;labelBackgroundColor=#FFFFFF;fontSize=11;endArrow=block;strokeColor=#278977;exitX=0.5;exitY=0;entryX=0.5;entryY=1;html=1;" target="11" value="启动时加载">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="24" edge="1" parent="1" source="9" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=1.5;fontColor=#334E68;labelBackgroundColor=#FFFFFF;fontSize=11;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;dashed=1;strokeColor=#B67B22;html=1;" target="12" value="下载后人工提交">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="25" edge="1" parent="1" source="12" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=1.5;fontColor=#334E68;labelBackgroundColor=#FFFFFF;fontSize=11;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=1;strokeColor=#B67B22;html=1;" target="13" value="构建上下文">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="26" edge="1" parent="1" source="13" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=1.5;fontColor=#334E68;labelBackgroundColor=#FFFFFF;fontSize=11;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=1;strokeColor=#B67B22;html=1;" target="14" value="随镜像发布">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
